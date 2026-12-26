@@ -12,7 +12,8 @@ Invoke-Checked cargo @('fmt', '--manifest-path', 'core/Cargo.toml', '--check')
 Invoke-Checked cargo @('clippy', '--manifest-path', 'core/Cargo.toml', '--all-targets', '--', '-D', 'warnings')
 Invoke-Checked cargo @('test', '--manifest-path', 'core/Cargo.toml')
 Invoke-Checked 'C:\Program Files\Git\bin\bash.exe' @('tool/bootstrap.sh')
-Invoke-Checked cargo @('ndk', '-t', 'armeabi-v7a', '--platform', '24', '-o', 'android/app/src/main/jniLibs', 'build', '--release', '--manifest-path', 'core/Cargo.toml')
+Push-Location core
+try { Invoke-Checked cargo @('ndk', '-t', 'armeabi-v7a', '--platform', '24', '-o', '../android/app/src/main/jniLibs', 'build', '--release') } finally { Pop-Location }
 Invoke-Checked flutter @('analyze')
 Invoke-Checked flutter @('test')
 Push-Location android

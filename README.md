@@ -27,7 +27,7 @@ Documentation: [architecture](docs/ARCHITECTURE.md), [installation](docs/INSTALL
 bash tool/bootstrap.sh
 rustup target add armv7-linux-androideabi
 cargo install cargo-ndk --locked
-cargo ndk -t armeabi-v7a -o android/app/src/main/jniLibs build --release --manifest-path core/Cargo.toml
+(cd core && cargo ndk -t armeabi-v7a --platform 24 -o ../android/app/src/main/jniLibs build --release)
 flutter analyze
 flutter test
 flutter build apk --release --target-platform android-arm --split-per-abi

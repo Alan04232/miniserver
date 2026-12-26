@@ -44,11 +44,11 @@ jobs:
       - name: Generate Flutter Android host
         run: bash tool/bootstrap.sh
       - name: Compile Rust for 32-bit Android
+        working-directory: core
         run: |
-          cargo ndk -t armeabi-v7a --platform 24 -o android/app/src/main/jniLibs build \
-            --release --manifest-path core/Cargo.toml
+          cargo ndk -t armeabi-v7a --platform 24 -o ../android/app/src/main/jniLibs build --release
       - name: Analyze Flutter
-        run: flutter analyze
+        run: flutter analyze lib test integration_test
       - name: Test Flutter
         run: flutter test
       - name: Test Android with mocked APIs and SQLite
