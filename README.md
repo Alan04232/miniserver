@@ -1,6 +1,10 @@
 # MiniServer
 
-A **Flutter + Rust + native Android** lightweight, local, Telegram-controlled headless assistant. This is an independent open-source-style project, not a ChatGPT or HELIX integration.
+A **Flutter + Rust + native Android** lightweight, local, Telegram-controlled assistant. Independent of ChatGPT. This is an evaluation build: see [verified results and remaining limitations](docs/FINAL_REPORT.md).
+
+Development stays in `D:\workspace\miniserver`. Dot-source `scripts/workspace-env.ps1` before local build tools to put supported caches and temporary files under this directory. `scripts/build.ps1` performs a local build when toolchains are available; GitHub Actions provides the hosted build route. Generated Android files stay in `android/`; maintained Kotlin source stays in `platform/android/`.
+
+Documentation: [architecture](docs/ARCHITECTURE.md), [installation](docs/INSTALLATION.md), [security](docs/SECURITY.md), [hardware compatibility](docs/HARDWARE_COMPATIBILITY.md), [troubleshooting](docs/TROUBLESHOOTING.md).
 
 ## Capabilities
 
@@ -8,12 +12,14 @@ A **Flutter + Rust + native Android** lightweight, local, Telegram-controlled he
 - OpenRouter AI for `/ask` and headline-based briefing, default `openrouter/free` (free-model router, subject to provider quotas).
 - Scheduled news at 07:00 and 16:30 **Asia/Kolkata** (editable in app or Telegram).
 - News headlines with source URLs from BBC Technology, NASA, Hacker News. Feeds may change and may be unavailable.
-- `/status`, `/battery`, `/news`, `/briefing`, `/ask`, `/usage`, `/model`, `/schedule`, `/setmorning`, `/setevening`, `/setbudget`, `/help`.
+- `/start`, `/help`, `/ask`, `/news`, `/tech`, `/research`, `/jobs`, `/status`, `/battery`, `/health`, `/usage`, `/settings`, `/schedule`, `/memory`, `/logs`, `/restart`, `/update`. Compatibility aliases: `/briefing`, `/model`, `/setmorning`, `/setevening`, `/setbudget`.
+- SQLite reminders, explicit memory, offline outbox, persistent news deduplication, response cache and bounded local logs.
+- `/settings set key value` followed by `/confirm` configures schedules, filters, AI limits and alerts. `/cancel` discards a proposal. Plain requests such as `set morning news to 08:00` and `remind me in 5 minutes check battery` are deterministic.
 - Battery percentage, charging, battery temperature, free memory and storage, uptime, daily AI token usage.
 - Background Android foreground service, optional autostart on reboot; OEM restrictions can stop it.
 - Rust `armeabi-v7a` JNI module for fast RSS title fingerprint/deduplication, Java fallback.
 - Android Keystore AES/GCM storage for API tokens; no credentials in Git or build artifacts.
-- Only messages from the configured authorized Telegram chat ID are processed. No arbitrary shell commands.
+- Only the configured owner in a private Telegram chat is accepted: sender and chat IDs must both match. No arbitrary shell commands.
 
 ## Build (on a development machine with Flutter, Android SDK, JDK 17, Rust + cargo-ndk)
 

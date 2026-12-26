@@ -28,9 +28,10 @@ class Assistant(private val context: Context, private val config: SharedPreferen
                 }
             }
         }
-        if (!allowNews || !config.getBoolean("newsEnabled", true)) return
+        if (!allowNews) return
         val time = ZonedDateTime.now(zone)
         for (key in listOf("morning", "evening")) {
+            if (!config.getBoolean("newsEnabled", true)) continue
             val scheduled = config.getString(key, if (key == "morning") "07:00" else "16:30") ?: continue
             if (Policy.due(time, scheduled, config.getString("sent_$key", "").orEmpty())) {
                 val items = feeds.headlines("news", onlyNew = true)
@@ -38,6 +39,17 @@ class Assistant(private val context: Context, private val config: SharedPreferen
                 store.enqueue(chat, feeds.render(items), "digest:$key:${time.toLocalDate()}")
                 items.forEach { store.markSeen(it.id) }
                 config.edit().putString("sent_$key", time.toLocalDate().toString()).commit()
+            }
+        }
+        for (category in listOf("research", "jobs")) {
+            if (!config.getBoolean("${category}Enabled", false)) continue
+            val scheduled = config.getString("morning", "07:00") ?: "07:00"
+            if (Policy.due(time, scheduled, config.getString("sent_$category", "").orEmpty())) {
+                val items = feeds.headlines(category, onlyNew = true)
+                if (items.isEmpty()) continue
+                store.enqueue(chat, "$category monitoring\n${feeds.render(items)}", "$category:${time.toLocalDate()}")
+                items.forEach { store.markSeen(it.id) }
+                config.edit().putString("sent_$category", time.toLocalDate().toString()).commit()
             }
         }
     }
@@ -99,13 +111,14 @@ class Assistant(private val context: Context, private val config: SharedPreferen
         "${it.first}: ${config.getString(it.first, it.second)}"
     } + "\n" + listOf("budget" to 6000, "inputLimit" to 2000, "outputLimit" to 300, "lowBattery" to 20, "hotBattery" to 45)
         .joinToString("\n") { "${it.first}: ${config.getInt(it.first, it.second)}" } +
-        "\nalerts: ${config.getBoolean("alerts", true)}\nnewsEnabled: ${config.getBoolean("newsEnabled", true)}"
+        "\nalerts: ${config.getBoolean("alerts", true)}\nnewsEnabled: ${config.getBoolean("newsEnabled", true)}" +
+        "\nresearchEnabled: ${config.getBoolean("researchEnabled", false)}\njobsEnabled: ${config.getBoolean("jobsEnabled", false)}"
     override fun set(key: String, value: String) {
         require(Policy.validSetting(key, value))
         val editor = config.edit()
         when (key) {
             "budget", "inputLimit", "outputLimit", "lowBattery", "hotBattery" -> editor.putInt(key, value.toInt())
-            "alerts", "newsEnabled" -> editor.putBoolean(key, value.toBooleanStrict())
+            "alerts", "newsEnabled", "researchEnabled", "jobsEnabled" -> editor.putBoolean(key, value.toBooleanStrict())
             else -> editor.putString(key, value)
         }
         check(editor.commit()); store.log("SETTING_CHANGED")

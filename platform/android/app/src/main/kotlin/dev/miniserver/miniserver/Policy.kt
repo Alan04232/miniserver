@@ -41,7 +41,7 @@ object Policy {
         "hotBattery" -> value.toIntOrNull() in 35..60
         "model", "fallback" -> Regex("^[a-zA-Z0-9_.:/-]{1,120}$").matches(value)
         "topics", "jobQuery" -> value.length in 1..200 && !value.contains('\n')
-        "alerts", "newsEnabled" -> value in setOf("true", "false")
+        "alerts", "newsEnabled", "researchEnabled", "jobsEnabled" -> value in setOf("true", "false")
         else -> false
     }
 

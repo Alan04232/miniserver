@@ -15,8 +15,8 @@ jobs:
       GRADLE_USER_HOME: ${{ github.workspace }}/.cache/gradle
       CARGO_TARGET_DIR: ${{ github.workspace }}/build/rust
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -28,6 +28,7 @@ jobs:
         with:
           targets: armv7-linux-androideabi
           components: rustfmt, clippy
+      - uses: android-actions/setup-android@v3
       - name: Install pinned NDK
         run: sdkmanager 'ndk;28.2.13676358' 'platforms;android-36' 'build-tools;36.0.0'
       - name: Rust formatting and lint

@@ -11,6 +11,37 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val channelName = "dev.miniserver/control"
+    private var documentResult: MethodChannel.Result? = null
+
+    @Deprecated("Android compatibility callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode !in listOf(61, 62)) return
+        val result = documentResult ?: return
+        documentResult = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) { result.success("Cancelled"); return }
+        try {
+            val config = getSharedPreferences("config", MODE_PRIVATE)
+            if (requestCode == 61) {
+                val stream = contentResolver.openOutputStream(uri, "wt") ?: error("Unavailable")
+                stream.use { it.write(SettingsBackup.export(config).toByteArray(Charsets.UTF_8)) }
+                result.success("Settings exported without credentials or personal data")
+            } else {
+                check(!ServerService.active)
+                val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(4096)
+                    while (true) {
+                        val count = input.read(buffer); if (count < 0) break
+                        check(output.size() + count <= 32768); output.write(buffer, 0, count)
+                    }; output.toByteArray()
+                } ?: error("Unavailable")
+                SettingsBackup.restore(config, String(bytes, Charsets.UTF_8))
+                result.success("Settings restored. Credentials and ownership were preserved.")
+            }
+        } catch (_: Exception) { result.error("BACKUP", "Could not read or write a valid settings backup", null) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,6 +59,16 @@ class MainActivity : FlutterActivity() {
                 try {
                     when (call.method) {
                         "status" -> result.success(SystemReport.status(this, config))
+                        "exportSettings", "importSettings" -> {
+                            check(documentResult == null && !ServerService.active)
+                            val export = call.method == "exportSettings"
+                            val intent = Intent(if (export) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT)
+                                .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
+                            if (export) intent.putExtra(Intent.EXTRA_TITLE, "miniserver-settings.json")
+                            documentResult = result
+                            @Suppress("DEPRECATION")
+                            startActivityForResult(intent, if (export) 61 else 62)
+                        }
                         "configure" -> {
                             val chat = call.argument<String>("chatId")?.trim() ?: ""
                             val model = call.argument<String>("model")?.trim() ?: ""

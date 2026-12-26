@@ -79,6 +79,7 @@ class _ControlPanelState extends State<ControlPanel> {
     setState(() => busy = true);
     try {
       final result = await channel.invokeMethod<String>(method, arguments);
+      if (method == 'importSettings') settingsLoaded = false;
       if (mounted) setState(() => message = result ?? 'Completed');
       await _refresh();
     } on PlatformException catch (e) {
@@ -172,6 +173,10 @@ class _ControlPanelState extends State<ControlPanel> {
                   child: const Text('Stop server'))),
             ]),
             TextButton(onPressed: _refresh, child: const Text('Refresh status')),
+            TextButton(onPressed: busy ? null : () => _act('exportSettings'),
+                child: const Text('Export settings (no credentials)')),
+            TextButton(onPressed: busy ? null : () => _act('importSettings'),
+                child: const Text('Restore settings (stop server first)')),
             const SizedBox(height: 12),
             SelectableText(message),
             const SizedBox(height: 20),

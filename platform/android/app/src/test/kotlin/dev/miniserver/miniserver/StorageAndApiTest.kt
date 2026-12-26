@@ -93,4 +93,14 @@ class StorageAndApiTest {
         Assistant(context, config, store, Network()).set("model", "openrouter/free")
         assertTrue(Assistant(context, context.getSharedPreferences("config", 0), store, Network()).settings().contains("openrouter/free"))
     }
+    @Test fun backupExcludesCredentialsAndRejectsUnknownFieldsAtomically() {
+        val config = context.getSharedPreferences("config", 0)
+        config.edit().putString("chatId", "1").putString("botToken", "mock-placeholder").putInt("budget", 7000).commit()
+        val backup = SettingsBackup.export(config)
+        assertFalse(backup.contains("chatId")); assertFalse(backup.contains("botToken")); assertFalse(backup.contains("mock-placeholder"))
+        config.edit().putInt("budget", 1000).commit()
+        SettingsBackup.restore(config, backup); assertEquals(7000, config.getInt("budget", 0))
+        try { SettingsBackup.restore(config, "{\"version\":1,\"settings\":{\"budget\":8000,\"botToken\":\"x\"}}"); fail() }
+        catch (_: IllegalArgumentException) { assertEquals(7000, config.getInt("budget", 0)) }
+    }
 }
