@@ -11,7 +11,7 @@ mkdir -p android/app/src/test/kotlin/dev/miniserver/miniserver
 cp platform/android/app/src/test/kotlin/dev/miniserver/miniserver/*.kt android/app/src/test/kotlin/dev/miniserver/miniserver/
 # Flutter creates a default Kotlin MainActivity; replace by our overlay above.
 # Set minimum Android API 24 (Flutter platform requirement for current versions).
-python3 - <<'PY'
+python - <<'PY'
 from pathlib import Path
 path=Path('android/app/build.gradle.kts')
 if not path.exists():

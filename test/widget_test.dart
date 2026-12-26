@@ -37,6 +37,7 @@ void main() {
     expect(find.text('MiniServer'), findsOneWidget);
     expect(find.text('Telegram bot token'), findsOneWidget);
     expect(find.text('OpenRouter API key'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Start server'), 250);
     expect(find.text('Start server'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });

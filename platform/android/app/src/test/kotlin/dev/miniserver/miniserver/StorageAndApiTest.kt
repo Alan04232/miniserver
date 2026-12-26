@@ -1,6 +1,8 @@
 package dev.miniserver.miniserver
 
 import android.content.Context
+import android.content.Intent
+import android.os.BatteryManager
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -102,5 +104,21 @@ class StorageAndApiTest {
         SettingsBackup.restore(config, backup); assertEquals(7000, config.getInt("budget", 0))
         try { SettingsBackup.restore(config, "{\"version\":1,\"settings\":{\"budget\":8000,\"botToken\":\"x\"}}"); fail() }
         catch (_: IllegalArgumentException) { assertEquals(7000, config.getInt("budget", 0)) }
+    }
+    @Suppress("DEPRECATION")
+    @Test fun hardwareAlertsArePersistedWithoutNetwork() {
+        context.sendStickyBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED)
+            .putExtra(BatteryManager.EXTRA_LEVEL, 10).putExtra(BatteryManager.EXTRA_SCALE, 100)
+            .putExtra(BatteryManager.EXTRA_TEMPERATURE, 460).putExtra(BatteryManager.EXTRA_VOLTAGE, 3700)
+            .putExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_DISCHARGING))
+        val config = context.getSharedPreferences("config", 0)
+        var requests = 0
+        val assistant = Assistant(context, config, store, Network { requests++; FakeConnection(500) })
+        assistant.maintain("1", allowNews = false)
+        assertEquals(0, requests); assertEquals(2, store.pending().size)
+        assistant.maintain("1", allowNews = false); assertEquals(2, store.pending().size)
+        val status = SystemReport.status(context, config)
+        assertEquals(10, status["battery"]); assertEquals(46.0, status["temperature"])
+        assertEquals(3700, status["voltageMv"]); assertNull(status["cpuTemperature"])
     }
 }

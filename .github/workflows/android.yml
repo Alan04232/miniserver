@@ -29,6 +29,8 @@ jobs:
           targets: armv7-linux-androideabi
           components: rustfmt, clippy
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
       - name: Install pinned NDK
         run: sdkmanager 'ndk;28.2.13676358' 'platforms;android-36' 'build-tools;36.0.0'
       - name: Rust formatting and lint
@@ -38,7 +40,7 @@ jobs:
       - name: Test Rust module
         run: cargo test --manifest-path core/Cargo.toml
       - name: Install Android Rust build tool
-        run: cargo install cargo-ndk --version 4.1.2 --locked
+        run: cargo install cargo-ndk --locked
       - name: Generate Flutter Android host
         run: bash tool/bootstrap.sh
       - name: Compile Rust for 32-bit Android
@@ -51,7 +53,7 @@ jobs:
         run: flutter test
       - name: Test Android with mocked APIs and SQLite
         working-directory: android
-        run: ./gradlew app:testDebugUnitTest --no-daemon
+        run: bash gradlew app:testDebugUnitTest --no-daemon
       - name: Build 32-bit release APK
         run: flutter build apk --release --target-platform android-arm --split-per-abi
       - name: Verify package and collect reports

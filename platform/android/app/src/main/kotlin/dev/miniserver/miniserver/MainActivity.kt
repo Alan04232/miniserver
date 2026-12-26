@@ -110,6 +110,7 @@ class MainActivity : FlutterActivity() {
                         else -> result.notImplemented()
                     }
                 } catch (_: Exception) {
+                    if (call.method == "exportSettings" || call.method == "importSettings") documentResult = null
                     result.error("SYSTEM", "Operation failed. Check configuration and device access.", null)
                 }
             }
