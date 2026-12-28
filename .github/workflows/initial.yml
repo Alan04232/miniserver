@@ -1,0 +1,41 @@
+name: Publish signed HELIX v0.3.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/initial.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52366043431
+          name: release-candidate
+          path: candidate
+      - name: Verify first release
+        run: |
+          set -euo pipefail
+          python3 .github/initial/assemble.py
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$signer" verify --verbose --print-certs HELIX-arm64.apk | tee certs
+          awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}' certs > SIGNING-CERT-SHA256.txt
+          test "$(cat SIGNING-CERT-SHA256.txt)" = 8352daff338f1a06985fdfc41a0e78b6302dabb2af2bb8948b494c80d104e81d
+          analyzer=$(find "$ANDROID_HOME/cmdline-tools" -name apkanalyzer | sort -V | tail -n 1)
+          "$analyzer" manifest print HELIX-arm64.apk > manifest.xml
+          python3 scripts/verify_android.py --manifest manifest.xml
+          test "$("$analyzer" manifest application-id HELIX-arm64.apk)" = com.alan.helix
+          test "$("$analyzer" manifest version-name HELIX-arm64.apk)" = 0.3.0
+          sha256sum HELIX-arm64.apk > SHA256SUMS.txt
+      - name: Publish Android download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.3.0 HELIX-arm64.apk SHA256SUMS.txt SIGNING-CERT-SHA256.txt --target e07d82025b59df6db20839836a219d84ca68b93b --title "HELIX v0.3.0 for Android" --notes "Download HELIX-arm64.apk under Assets on your Android phone. Includes tasks, reminders, news, optional OpenRouter chat and a manual update check in Settings. First release, physical-device testing pending." --latest
+          gh release view v0.3.0 --json url,assets,isDraft,isPrerelease
