@@ -41,3 +41,17 @@ export function quickDate(minutes,now=Date.now()){
   const pad=n=>String(n).padStart(2,'0');
   return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
 }
+
+export function updateFiles(data,current){
+  const {version}=parseRelease(data);
+  parts(current);
+  function asset(name){
+    const f=data.assets.find(a=>a?.name===name&&a.state==='uploaded'&&
+      a.browser_download_url===ROOT+'/download/v'+version+'/'+name);
+    if(!f||!Number.isSafeInteger(f.size)||f.size<1||f.size>64*1024*1024||
+        !/^sha256:[a-f0-9]{64}$/.test(f.digest))return null;
+    return {size:f.size,hash:f.digest.slice(7)};
+  }
+  const apk=asset('HELIX-arm64.apk'),delta=asset('HELIX-from-'+current+'.delta');
+  return {apk,delta:delta&&apk&&delta.size<apk.size?delta:null};
+}

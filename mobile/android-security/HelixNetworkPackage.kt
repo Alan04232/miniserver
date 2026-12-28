@@ -7,6 +7,6 @@ import com.facebook.react.uimanager.ViewManager
 
 class HelixNetworkPackage : ReactPackage {
     override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> =
-        listOf(HelixNetworkModule(reactContext))
+        listOf(HelixNetworkModule(reactContext), HelixUpdates(reactContext))
     override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()
 }

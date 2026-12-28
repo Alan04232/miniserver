@@ -15,3 +15,13 @@ test('only bounded numeric preferences are accepted',()=>{
  assert.equal(presetFromNotes('<!-- HELIX-PRESETS-1 {x} -->'),null);
 });
 test('quick reminder rolls over midnight',()=>assert.equal(quickDate(10,new Date(2026,11,31,23,55).getTime()),'2027-01-01 00:05'));
+import {updateFiles} from './updates.mjs';
+test('prefer smaller checksum-backed patch for installed version only',()=>{
+ const d=valid();d.assets[0].digest='sha256:'+'a'.repeat(64);
+ const name='HELIX-from-0.4.1.delta';
+ d.assets.push({...d.assets[0],name,size:40,browser_download_url:base+'/download/v0.10.0/'+name});
+ assert.equal(updateFiles(d,'0.4.1').delta.size,40);
+ assert.equal(updateFiles(d,'0.4.0').delta,null);
+ d.assets[1].size=500;assert.equal(updateFiles(d,'0.4.1').delta,null);
+ d.assets[0].digest='missing';assert.equal(updateFiles(d,'0.4.1').apk,null);
+});

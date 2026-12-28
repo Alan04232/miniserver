@@ -1,7 +1,7 @@
 import {restore,workspace} from './src/privacy.mjs';
 import Feather from '@expo/vector-icons/Feather';
 import React,{useEffect,useState,useRef} from 'react';
-import {SafeAreaView,View,Text,TextInput,Pressable,ScrollView,StyleSheet,Image,Linking,Alert,Platform,AppState,Switch,Keyboard,StatusBar as DeviceBar} from 'react-native';
+import {SafeAreaView,View,Text,TextInput,Pressable,ScrollView,StyleSheet,Image,Linking,Alert,Platform,AppState,Switch,NativeModules,DeviceEventEmitter,Keyboard,StatusBar as DeviceBar} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
@@ -78,7 +78,23 @@ const checkUpdate=async()=>{
    }else setUpdateStatus(newer?'An Android update is available.':'You are up to date.');
  }catch{setUpdateStatus('Could not check for updates. Try again later.');}finally{setChecking(false);}
 };
-const openUpdate=()=>{if(!release)return;Alert.alert('Install HELIX update','Open the official GitHub release in your browser. Android will verify the APK signing certificate when you install it.',[{text:'Cancel',style:'cancel'},{text:'Open release',onPress:()=>Linking.openURL(release.url).catch(()=>Alert.alert('Could not open release'))}]);};
+const [progress,setProgress]=useState(null);
+useEffect(()=>{
+ const sub=DeviceEventEmitter.addListener('helixUpdateProgress',setProgress);
+ return ()=>sub.remove();
+},[]);
+const openUpdate=async()=>{
+ if(!release?.apk||checking)return;
+ setChecking(true);setProgress(0);setUpdateStatus('Downloading…');
+ const {version,apk,delta}=release;
+ try{
+   const result=await NativeModules.HelixUpdates.update(version,apk.size,apk.hash,delta?.size||0,delta?.hash||'');
+   setUpdateStatus(result==='permission'?'Allow HELIX to request installation, then return and tap Update again.':'Confirm Update in Android. Your saved data stays in place.');
+ }catch(e){
+   if(delta){setRelease({...release,delta:null});setUpdateStatus('Small update unavailable. Tap Update to try the full APK.');}
+   else setUpdateStatus(e.message||'Update failed. Try again.');
+ }finally{setChecking(false);setProgress(null);}
+};
 const saveKey=()=>run(async()=>{
  const value=draftKey.trim();
  if(value){await SecureStore.setItemAsync('openrouter',value);setKey(value);}
@@ -133,8 +149,11 @@ return <SafeAreaView style={s.safe}><StatusBar style="light"/>
  <Pressable accessibilityRole="button" onPress={()=>navigate(label==='News'?'Intel':'Tasks')} key={label} style={({pressed})=>[s.panel,{flex:1,padding:12,gap:2},pressed&&s.pressed]}><Text style={[s.number,{color}]}>{n}</Text><Text style={s.small}>{label}</Text></Pressable>)}</View>
  {visible('Intel')&&<><View style={s.row}><Title>Intelligence feed</Title><Pressable accessibilityRole="button" onPress={()=>navigate('Intel')}><Text style={s.action}>View all →</Text></Pressable></View>{articles(feed.slice(0,preset.stories))}</>}</>}
  {tab==='Intel'&&<><View style={s.row}><Title>Intelligence feed</Title><Button icon="refresh-cw" label={busy?'Working…':'Sync'} disabled={busy} onPress={sync}/></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>{categories.map(c=><Pressable key={c} onPress={()=>setFilter(c)} accessibilityRole="button" accessibilityState={{selected:filter===c}} style={[s.pill,filter===c&&{backgroundColor:'#17465A',borderColor:C.blue}]}><Text style={{color:C.text}}>{c}</Text></Pressable>)}</ScrollView>{articles(feed.filter(a=>filter==='All'||a.category===filter))}</>}{tab==='Tasks'&&<><Text style={s.hero}>Tasks</Text>{visible('AI task drafts')&&<Panel><Field label="Describe your task to HELIX" value={taskRequest} onChangeText={setTaskRequest} multiline placeholder="Remind me tomorrow at 9 AM to study signals…"/><Button secondary icon="edit" label="Draft task with AI" onPress={makeDraft} disabled={busy||!taskRequest.trim()}/><Text style={s.small}>Review the draft below before saving. Manual entry works offline.</Text></Panel>}<Panel><Field label="Task" value={task} onChangeText={setTask} placeholder="What needs doing?"/><Field label="Remind me (optional, local time)" value={when} onChangeText={setWhen} placeholder="YYYY-MM-DD HH:mm"/><ScrollView horizontal contentContainerStyle={{gap:8}}>{preset.minutes.map(m=><Button key={m} secondary label={'+'+m+' min'} onPress={()=>setWhen(quickDate(m))}/>)}</ScrollView><Button icon="plus" label="Add task"  onPress={addTask} disabled={busy}/></Panel><Title>Pending</Title>{taskRows(tasks.filter(t=>!t.done))}{visible('Completed tasks')&&<><Title>Completed</Title>{taskRows(tasks.filter(t=>t.done))}</>}</>}{tab==='Chat'&&<><View style={s.row}><Title>Ask HELIX</Title><Pressable accessibilityRole="button" accessibilityLabel="Clear conversation" style={s.target} onPress={()=>Alert.alert('Clear chat?','Remove local messages?',[{text:'Cancel'},{text:'Clear',style:'destructive',onPress:()=>setMessages([])}])}><Feather name="trash-2" size={19} color={C.red}/></Pressable></View><Text style={s.small}>Model: {model}. Chat sends your message and recent conversation to OpenRouter. Do not share passwords, API keys or confidential information.
-Chat does not execute reminders or fetch live news automatically.</Text>{messages.map((m,i)=><View key={i} style={[s.panel,{maxWidth:'94%',alignSelf:m.role==='user'?'flex-end':'flex-start'},m.role==='user'&&{backgroundColor:'#15394B'}]}><Text style={s.eyebrow}>{m.role==='user'?'YOU':'HELIX'}</Text><Text selectable style={s.body}>{m.content}</Text></View>)}</>}{tab==='Settings'&&<><Text style={s.hero}>Settings</Text><Panel><Title>App updates</Title><Text style={s.eyebrow}>v{appConfig.expo.version} · Presets {preset.revision}</Text><Text accessibilityLiveRegion="polite" style={[s.body,{color:release?C.green:C.muted}]}>{updateStatus}</Text><Button icon="refresh-cw" label={checking?'Checking…':'Check for updates'} disabled={checking} onPress={checkUpdate}/>{offer&&<Button label="Apply presets now" disabled={busy||checking} onPress={()=>saveDisplay(hidden,offer)}/>}
-{release&&<Button secondary label={'Android update v'+release.version+' ↗'}  onPress={openUpdate}/>}<Text style={s.small}>Reminder shortcuts and feed size update here. Code changes require an Android update.</Text></Panel>
+Chat does not execute reminders or fetch live news automatically.</Text>{messages.map((m,i)=><View key={i} style={[s.panel,{maxWidth:'94%',alignSelf:m.role==='user'?'flex-end':'flex-start'},m.role==='user'&&{backgroundColor:'#15394B'}]}><Text style={s.eyebrow}>{m.role==='user'?'YOU':'HELIX'}</Text><Text selectable style={s.body}>{m.content}</Text></View>)}</>}{tab==='Settings'&&<><Text style={s.hero}>Settings</Text><Panel><Title>App updates</Title><Text style={s.eyebrow}>v{appConfig.expo.version} · Presets {preset.revision}</Text><Text accessibilityLiveRegion="polite" style={[s.body,{color:release?C.green:C.muted}]}>{updateStatus}</Text><Button icon="refresh-cw" label={progress!==null?(progress===100?'Verifying…':progress+'% downloaded'):checking?'Checking…':'Check for updates'} disabled={checking} onPress={checkUpdate}/>{offer&&<Button label="Apply presets now" disabled={busy||checking} onPress={()=>saveDisplay(hidden,offer)}/>}
+{progress!==null&&<View style={{height:6,borderRadius:3,backgroundColor:C.border}}><View style={{height:6,borderRadius:3,width:progress+'%',backgroundColor:C.blue}}/></View>}
+{release&&release.apk&&progress===null&&<Button icon="download" disabled={checking||busy} label={'Update to v'+release.version+' · '+((release.delta||release.apk).size/1000000).toFixed(1)+' MB'} onPress={openUpdate}/>}
+{release&&!release.apk&&<Text style={s.small}>No verified download is available.</Text>}
+<Text style={s.small}>{release?.delta?'Only changed parts will download. ':''}Android asks you to confirm installation. If prompted, allow installs from HELIX, then return here.</Text></Panel>
 <Panel><Title>Customize HELIX</Title>
 {optional.map(name=><View key={name} style={s.row}><Text style={s.body}>{name}</Text><Switch accessibilityLabel={name} disabled={busy} value={visible(name)} onValueChange={enabled=>saveDisplay(enabled?hidden.filter(x=>x!==name):[...hidden,name],preset)}/></View>)}
 <Text style={s.small}>Hide features without losing their data. Turn them back on anytime.</Text>

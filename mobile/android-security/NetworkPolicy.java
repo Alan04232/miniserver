@@ -35,4 +35,16 @@ public final class NetworkPolicy {
     if (!(under(h,"nasa.gov") || under(h,"github.blog") || under(h,"arxiv.org") || under(h,"githubusercontent.com"))) throw new IllegalArgumentException("Image host is not approved.");
     return uri;
   }
+
+  public static URI releaseAsset(String version,String name){
+    if(!version.matches("[0-9]{1,9}([.][0-9]{1,9}){2}")||
+       !(name.equals("HELIX-arm64.apk")||name.matches("HELIX-from-[0-9]{1,9}([.][0-9]{1,9}){2}[.]delta")))throw new IllegalArgumentException();
+    return https("https://github.com/Alan04232/miniserver/releases/download/v"+version+"/"+name);
+  }
+  public static URI releaseRedirect(String location){
+    URI uri=https(location);
+    if(!"release-assets.githubusercontent.com".equals(uri.getRawAuthority())||
+       !uri.getRawPath().matches("/github-production-release-asset/1512426818/[a-fA-F0-9-]+"))throw new IllegalArgumentException();
+    return uri;
+  }
 }
