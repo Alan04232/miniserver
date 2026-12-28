@@ -8,3 +8,8 @@ node_modules/
 *service-account*.json
 __pycache__/
 coverage/
+
+/mobile/android/
+/mobile/ios/
+/mobile/dist/
+*.p12

@@ -5,8 +5,9 @@
   "main": "index.js",
   "scripts": {
     "start": "expo start --android",
-    "android": "expo start --android",
-    "test": "node --test src/core.test.mjs src/security-config.test.cjs src/updates.test.mjs"
+    "android": "expo run:android",
+    "test": "node --test src/core.test.mjs src/security-config.test.cjs src/updates.test.mjs",
+    "postinstall": "node scripts/patch-expo-tar.cjs"
   },
   "dependencies": {
     "expo": "~54.0.0",
@@ -15,7 +16,15 @@
     "expo-notifications": "~0.32.0",
     "expo-secure-store": "~15.0.0",
     "expo-status-bar": "~3.0.0",
-    "@react-native-async-storage/async-storage": "2.2.0"
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo-system-ui": "~6.0.9"
   },
-  "devDependencies": {}
+  "devDependencies": {},
+  "overrides": {
+    "image-size": "2.0.3",
+    "postcss": "8.5.23",
+    "tar": "8.0.2",
+    "glob@>=9": "14.0.6",
+    "minimatch@>=7": "11.0.10"
+  }
 }

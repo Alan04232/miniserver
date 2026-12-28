@@ -1,9 +1,15 @@
 """Fail APK CI if the generated or final Android manifest loses security controls."""
 import argparse, pathlib, xml.etree.ElementTree as ET
 NS='{http://schemas.android.com/apk/res/android}'
+TOOLS='{http://schemas.android.com/tools}'
+FORBIDDEN={'SYSTEM_ALERT_WINDOW','REQUEST_INSTALL_PACKAGES','CAMERA','RECORD_AUDIO','ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION','READ_CONTACTS','READ_SMS','READ_EXTERNAL_STORAGE','WRITE_EXTERNAL_STORAGE'}
 def verify_manifest(path):
     root=ET.parse(path).getroot(); app=root.find('application')
     assert app is not None, 'missing Android application'
+    for permission in root.findall('uses-permission') + root.findall('uses-permission-sdk-23'):
+        name=permission.get(NS+'name','')
+        if permission.get(TOOLS+'node')!='remove':
+            assert name not in {'android.permission.'+p for p in FORBIDDEN}, 'unnecessary permission: '+name
     assert app.get(NS+'usesCleartextTraffic')=='false', 'cleartext not disabled'
     assert app.get(NS+'allowBackup')=='false', 'backup not disabled'
     assert app.get(NS+'networkSecurityConfig'), 'missing network security config'

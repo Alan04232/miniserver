@@ -40,10 +40,10 @@ jobs:
       - name: Install Expo dependencies and validate versions
         working-directory: mobile
         run: |
-          npm install --no-audit --no-fund
-          npx expo install --fix
-          npm test
+          npm ci --no-audit --no-fund
           npm audit --omit=dev --audit-level=high
+          npx expo install --check
+          npm test
       - name: Generate Android project
         working-directory: mobile
         run: npx expo prebuild --platform android --no-install
