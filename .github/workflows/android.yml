@@ -20,25 +20,35 @@ jobs:
       CI: 'true'
       EXPO_NO_TELEMETRY: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:
           distribution: temurin
           java-version: '17'
       - name: Run Python collector tests
         run: python3 -m unittest discover -s automation -p 'test_*.py'
+      - name: Test native network destination policy
+        run: |
+          mkdir -p /tmp/helix-policy
+          javac -d /tmp/helix-policy mobile/android-security/NetworkPolicy.java mobile/android-security/NetworkPolicyTest.java
+          java -cp /tmp/helix-policy com.alan.helix.security.NetworkPolicyTest
       - name: Install Expo dependencies and validate versions
         working-directory: mobile
         run: |
           npm install --no-audit --no-fund
           npx expo install --fix
           npm test
+          npm audit --omit=dev --audit-level=high
       - name: Generate Android project
         working-directory: mobile
         run: npx expo prebuild --platform android --no-install
+      - name: Validate generated Android security configuration
+        run: python3 scripts/verify_android.py mobile/android/app/src/main
       - name: Build installable ARM64 APK (development signing)
         working-directory: mobile/android
         run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
@@ -48,9 +58,12 @@ jobs:
           cp mobile/android/app/build/outputs/apk/release/app-release.apk dist/HELIX-arm64.apk
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           "$signer" verify --verbose dist/HELIX-arm64.apk
+          analyzer=$(find "$ANDROID_HOME/cmdline-tools" -name apkanalyzer | sort -V | tail -n 1)
+          "$analyzer" manifest print dist/HELIX-arm64.apk > /tmp/helix-merged-manifest.xml
+          python3 scripts/verify_android.py --manifest /tmp/helix-merged-manifest.xml
           cd dist && sha256sum HELIX-arm64.apk > SHA256SUMS.txt
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: HELIX-Android-arm64
           path: dist/

@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {parseLocalDate,validLink,isFreeModel,upcoming,mergeFeed,parseTaskDraft} from './core.mjs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {parseLocalDate,validLink,isFreeModel,upcoming,mergeFeed,parseTaskDraft,approvedImage,linkHost} from './core.mjs';
 test('strict local date validation',()=>{assert.equal(parseLocalDate('2027-02-30 10:00'),null);assert.equal(parseLocalDate('2027-01-01 25:00'),null);assert.equal(parseLocalDate('2027-01-01 09:15').getMinutes(),15);});
 test('free model allowlist',()=>{assert.ok(isFreeModel('openrouter/free'));assert.ok(isFreeModel('vendor/model:free'));assert.equal(isFreeModel('vendor/paid'),false);});
 test('link validation',()=>{assert.ok(validLink('https://example.com'));assert.equal(validLink('javascript:alert(1)'),false);});
@@ -6,3 +6,5 @@ test('upcoming tasks',()=>{assert.deepEqual(upcoming([{id:1,due:'2027-01-02',don
 test('deduplication and invalid entries',()=>{const a={title:'Original',url:'https://example.com/a',published:'2027-01-01'};assert.equal(mergeFeed([a],[{...a,title:'Update'},{title:'bad',url:'javascript:x'}])[0].title,'Update');assert.equal(mergeFeed([a],[a]).length,1);});
 
 test('AI task draft requires valid date and title',()=>{assert.deepEqual(parseTaskDraft('{"title":"Study","due":"2027-01-01 08:00"}'),{title:'Study',due:'2027-01-01 08:00'});assert.deepEqual(parseTaskDraft('{"title":"Study","due":null}'),{title:'Study',due:''});assert.throws(()=>parseTaskDraft('{"title":"Study","due":"2027-02-30 10:00"}'));assert.throws(()=>parseTaskDraft('Not JSON'));});
+
+test('HTTPS links reject local addresses, credentials and lookalike image hosts',()=>{for(const url of ['http://example.com','https://localhost/a','https://127.0.0.1/a','https://[::1]/a','https://user@example.com/a','https://example.com:8443/a','https://example.com\\@evil.com/a','https://device.local/a'])assert.equal(validLink(url),false,url);assert.equal(linkHost('https://www.nasa.gov/a'),'www.nasa.gov');assert.ok(approvedImage('https://www.nasa.gov/image.png'));assert.equal(approvedImage('https://nasa.gov.evil.com/a.png'),false);assert.equal(approvedImage('https://example.com/tracker.png'),false);});

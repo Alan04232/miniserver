@@ -1,1 +1,35 @@
-{"expo":{"name":"HELIX","slug":"helix-personal","version":"0.1.0","orientation":"portrait","userInterfaceStyle":"dark","android":{"package":"com.alan.helix","permissions":["android.permission.POST_NOTIFICATIONS"]},"plugins":["expo-notifications","expo-secure-store"]}}
+{
+  "expo": {
+    "name": "HELIX",
+    "slug": "helix-personal",
+    "version": "0.2.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "android": {
+      "package": "com.alan.helix",
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS"
+      ],
+      "allowBackup": false,
+      "versionCode": 2,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.READ_CONTACTS",
+        "android.permission.READ_SMS",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      "expo-notifications",
+      "expo-secure-store",
+      "./plugins/withHelixSecurity"
+    ],
+    "platforms": [
+      "android"
+    ]
+  }
+}

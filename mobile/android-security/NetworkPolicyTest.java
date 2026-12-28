@@ -1,0 +1,20 @@
+package com.alan.helix.security;
+public class NetworkPolicyTest {
+ static void denied(Runnable action){try{action.run();}catch(IllegalArgumentException expected){return;}throw new AssertionError("Unsafe request accepted");}
+ public static void main(String[] args){
+  NetworkPolicy.api("https://openrouter.ai/api/v1/models","GET",false);
+  NetworkPolicy.api("https://openrouter.ai/api/v1/chat/completions","POST",true);
+  NetworkPolicy.api("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=ABCDEFGHIJKLMNOPQRST","POST",false);
+  NetworkPolicy.api("https://firestore.googleapis.com/v1/projects/helix-test/databases/(default)/documents/users/abc/news?pageSize=100","GET",true);
+  denied(()->NetworkPolicy.api("http://openrouter.ai/api/v1/chat/completions","POST",true));
+  denied(()->NetworkPolicy.api("https://openrouter.ai.evil.example/api/v1/chat/completions","POST",true));
+  denied(()->NetworkPolicy.api("https://openrouter.ai@evil.example/api/v1/chat/completions","POST",true));
+  denied(()->NetworkPolicy.api("https://openrouter.ai:8443/api/v1/chat/completions","POST",true));
+  denied(()->NetworkPolicy.api("https://openrouter.ai/api/v1/models","GET",true));
+  denied(()->NetworkPolicy.api("https://firestore.googleapis.com/v1/projects/helix-test/databases/(default)/documents/users/abc/news?pageSize=100","GET",false));
+  denied(()->NetworkPolicy.image("https://127.0.0.1/test.png"));
+  denied(()->NetworkPolicy.image("https://nasa.gov.evil.example/test.png"));
+  NetworkPolicy.image("https://www.nasa.gov/photo.jpg");
+  System.out.println("13 Android network policy checks passed");
+ }
+}

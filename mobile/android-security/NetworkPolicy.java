@@ -1,0 +1,37 @@
+package com.alan.helix.security;
+
+import java.net.URI;
+import java.util.Locale;
+
+/** Exact outbound API routes; no arbitrary URLs, userinfo, ports or redirects. */
+public final class NetworkPolicy {
+  private NetworkPolicy() {}
+  private static URI https(String value) {
+    try {
+      URI uri = new URI(value);
+      if (value.length() > 4096 || !"https".equals(uri.getScheme()) || uri.getHost() == null
+          || uri.getRawUserInfo() != null || uri.getRawFragment() != null || uri.getPort() != -1
+          || value.indexOf('\\') >= 0) throw new IllegalArgumentException();
+      return uri;
+    } catch (Exception e) { throw new IllegalArgumentException("Unapproved network destination."); }
+  }
+  public static URI api(String value, String method, boolean bearer) {
+    URI uri = https(value); String host = uri.getHost().toLowerCase(Locale.ROOT); String path = uri.getRawPath();
+    String query = uri.getRawQuery();
+    boolean approved = (host.equals("openrouter.ai") && query == null &&
+        ((path.equals("/api/v1/models") && method.equals("GET") && !bearer) ||
+         (path.equals("/api/v1/chat/completions") && method.equals("POST") && bearer)))
+      || (host.equals("identitytoolkit.googleapis.com") && path.equals("/v1/accounts:signInWithPassword") && method.equals("POST") && !bearer && keyQuery(query))
+      || (host.equals("securetoken.googleapis.com") && path.equals("/v1/token") && method.equals("POST") && !bearer && keyQuery(query))
+      || (host.equals("firestore.googleapis.com") && path.matches("/v1/projects/[a-z0-9-]{6,30}/databases/\\(default\\)/documents/users/[A-Za-z0-9_-]{1,128}/news") && method.equals("GET") && bearer && query != null && query.matches("pageSize=100(&pageToken=[A-Za-z0-9_%.-]{1,2000})?"));
+    if (!approved) throw new IllegalArgumentException("Unapproved API route or credential scope.");
+    return uri;
+  }
+  private static boolean keyQuery(String q) {return q != null && q.matches("key=[A-Za-z0-9_-]{20,128}");}
+  private static boolean under(String host, String domain) {return host.equals(domain) || host.endsWith("."+domain);}
+  public static URI image(String value) {
+    URI uri=https(value);String h=uri.getHost().toLowerCase(Locale.ROOT);
+    if (!(under(h,"nasa.gov") || under(h,"github.blog") || under(h,"arxiv.org") || under(h,"githubusercontent.com"))) throw new IllegalArgumentException("Image host is not approved.");
+    return uri;
+  }
+}
