@@ -1,0 +1,27 @@
+name: Collect HELIX news
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7 2,11 * * *'  # 07:37 and 16:37 IST
+permissions:
+  contents: read
+concurrency:
+  group: helix-news
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: ${{ vars.HELIX_AUTOMATION_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r automation/requirements.txt
+      - run: python automation/collect.py
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          HELIX_USER_ID: ${{ secrets.HELIX_USER_ID }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MODEL: openrouter/free

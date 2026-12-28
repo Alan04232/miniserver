@@ -1,0 +1,1 @@
+{"expo":{"name":"HELIX","slug":"helix-personal","version":"0.1.0","orientation":"portrait","userInterfaceStyle":"dark","android":{"package":"com.alan.helix","permissions":["android.permission.POST_NOTIFICATIONS"]},"plugins":["expo-notifications","expo-secure-store"]}}

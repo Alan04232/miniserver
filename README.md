@@ -1,79 +1,51 @@
-# MiniServer
+# HELIX — personal intelligence dashboard
 
-A **Flutter + Rust + native Android** lightweight, local, Telegram-controlled assistant. Independent of ChatGPT. This is an evaluation build: see [verified results and remaining limitations](docs/FINAL_REPORT.md).
+An independent, single-user Android assistant. No Cloudflare, autonomous agent runtime, paid VPS or OpenAI subscription needed. Initial milestone, **not a production-ready APK**.
 
-Development stays in `D:\workspace\miniserver`. Dot-source `scripts/workspace-env.ps1` before local build tools to put supported caches and temporary files under this directory. `scripts/build.ps1` performs a local build when toolchains are available; GitHub Actions provides the hosted build route. Generated Android files stay in `android/`; maintained Kotlin source stays in `platform/android/`.
+## Working in source
+- Dark mobile dashboard, news feed with source URL and optional image, tasks and date-based local notifications.
+- Local persistence for tasks, chats, and cached articles; OpenRouter key and Firebase refresh credentials in Expo SecureStore.
+- Free-only OpenRouter model discovery, chat and connection test.
+- Firebase email/password login and authenticated news download, plus private Firestore rules.
+- Python RSS collector with URL deduplication, optional batched AI summaries and source-excerpt fallback. GitHub Actions workflow is opt-in and runs twice daily.
 
-Documentation: [architecture](docs/ARCHITECTURE.md), [installation](docs/INSTALLATION.md), [security](docs/SECURITY.md), [hardware compatibility](docs/HARDWARE_COMPATIBILITY.md), [troubleshooting](docs/TROUBLESHOOTING.md).
+## Start on your Windows/Android development machine
+Install Node.js (22 LTS recommended), Android Studio/SDK if building locally, and an Expo-compatible environment.
 
-## Capabilities
-
-- Telegram outbound HTTPS long polling; no public IP, hosting, port forwarding, or incoming server required.
-- OpenRouter AI for `/ask` and headline-based briefing, default `openrouter/free` (free-model router, subject to provider quotas).
-- Scheduled news at 07:00 and 16:30 **Asia/Kolkata** (editable in app or Telegram).
-- News headlines with source URLs from BBC Technology, NASA, Hacker News. Feeds may change and may be unavailable.
-- `/start`, `/help`, `/ask`, `/news`, `/tech`, `/research`, `/jobs`, `/status`, `/battery`, `/health`, `/usage`, `/settings`, `/schedule`, `/memory`, `/logs`, `/restart`, `/update`. Compatibility aliases: `/briefing`, `/model`, `/setmorning`, `/setevening`, `/setbudget`.
-- SQLite reminders, explicit memory, offline outbox, persistent news deduplication, response cache and bounded local logs.
-- `/settings set key value` followed by `/confirm` configures schedules, filters, AI limits and alerts. `/cancel` discards a proposal. Plain requests such as `set morning news to 08:00` and `remind me in 5 minutes check battery` are deterministic.
-- Battery percentage, charging, battery temperature, free memory and storage, uptime, daily AI token usage.
-- Background Android foreground service, optional autostart on reboot; OEM restrictions can stop it.
-- Rust `armeabi-v7a` JNI module for fast RSS title fingerprint/deduplication, Java fallback.
-- Android Keystore AES/GCM storage for API tokens; no credentials in Git or build artifacts.
-- Only the configured owner in a private Telegram chat is accepted: sender and chat IDs must both match. No arbitrary shell commands.
-
-## Build (on a development machine with Flutter, Android SDK, JDK 17, Rust + cargo-ndk)
-
-```sh
-bash tool/bootstrap.sh
-rustup target add armv7-linux-androideabi
-cargo install cargo-ndk --locked
-(cd core && cargo ndk -t armeabi-v7a --platform 24 -o ../android/app/src/main/jniLibs build --release)
-flutter analyze
-flutter test
-flutter build apk --release --target-platform android-arm --split-per-abi
+```powershell
+cd mobile
+npm install
+npx expo install --fix
+npm test
+npx expo start
 ```
 
-The APK will be under `build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`. You can also download it from the **Build MiniServer APK** GitHub Actions run once it passes.
+For local notification testing, use a compatible Expo Go client or development build. For a standalone native Android debug build, run `npx expo run:android` with Android Studio/SDK configured. The SDK is pinned to Expo 54 as a starting point; check `npx expo-doctor` and upgrade the SDK if your device tooling requires it. Date reminders are best-effort, depend on Android notification permissions and scheduling/battery policies; exact alarms and reboot restoration are not implemented. Don't use for safety-critical alarms.
 
-### Important compatibility note
+Open Settings, paste your own OpenRouter key, tap Save key, discover free models and optionally Test connection. The test uses an API request. User-entered chat is sent to the selected OpenRouter model; no private email is collected or sent in this version.
 
-Modern Flutter requires Android **7.0 / API 24 or later** for this build. The Redmi 4A may have Android **6.0** firmware, in which case the APK **cannot install**. Verify the actual installed Android version first. If it is Android 6, an Android-6-compatible native Kotlin/Java variant is required; do not attempt to bypass the requirement or flash firmware simply for this app.
+## Firebase (Spark, no billing upgrade)
+1. Create a Firebase project. Enable Cloud Firestore and email/password Authentication. Create your personal user via Authentication > Users.
+2. In Firestore > Rules paste `firebase/firestore.rules` and publish. This allows only the owning authenticated user to read their news; client writes are blocked. Server Admin SDK uses IAM.
+3. Register a web app in Project Settings to obtain the Firebase web API key and project ID (REST integration does not require a native google-services.json). In HELIX Settings enter these, your email/password and Connect Firebase. Password is not persisted.
+4. In GitHub repository Settings > Secrets and variables > Actions, add `HELIX_USER_ID` (Firebase auth user UID), `FIREBASE_SERVICE_ACCOUNT` (credentials JSON for a dedicated, least-privilege service account permitted to write/read Firestore), and optionally `OPENROUTER_API_KEY`. Never put them into commits or the app. Prefer short-lived federated credentials in future; do not use a broad owner key. This starter expects a service-account JSON key. If key creation is disallowed, don't bypass the policy.
+5. Review `automation/sources.json` and adjust permitted feeds. Set repository variable `HELIX_AUTOMATION_ENABLED` to `true` only when ready. Run Collect HELIX news manually from Actions, then use Sync in the Intel tab. The cron is best effort; it may be delayed.
+6. Set a GitHub Actions spending limit / stop usage when budget is reached. Stay on Firebase Spark and use only OpenRouter free variants. External providers may change quotas.
 
-## First-run setup
+## Automation local test
+```sh
+cd automation
+python -m unittest test_collect.py
+pip install -r requirements.txt
+python collect.py --dry-run
+```
+Dry run fetches RSS and prints extracted articles, but does not call AI or write Firebase. Feed availability and image rights vary; only display images provided by feeds when permitted. Source previews may be incomplete. AI summaries are based on the source excerpt, not full articles. News is cached locally; no remote notification sends are implemented yet.
 
-1. Install APK through the Android installer or authorized ADB, open it and grant notification permission if prompted.
-2. Create your own Telegram bot using BotFather and obtain its token.
-3. Obtain your authorized Telegram **chat ID**; do not publish it in the repository.
-4. Create your own OpenRouter API key; enter it in the app (not GitHub).
-5. Enter bot token, OpenRouter key, chat ID; save and start the server.
-6. Allow the app's **autostart** and **unrestricted battery** permissions if the phone supports them. Keep Wi-Fi and a safe charging power source active.
-7. Use `/help` from the authorized Telegram chat to see supported commands.
+## Next milestones
+- Native FCM push delivery and notification permission handling (trusted workflow sender; never embed credentials).
+- Cloud task/profile/chat sync with owner-scoped write rules and conflict resolution.
+- Natural-language task extraction with user confirmation, recurrence, timezone handling, alarm reliability and reboot recovery.
+- Google Calendar and Gmail delegated OAuth with minimal scopes and explicit opt-in; job/research source configuration UI.
+- Android end-to-end testing, dependency lockfile and signed APK release.
 
-**A damaged display and disabled USB debugging still block first-time APK installation and permissions.** Flutter, Rust, GitHub Actions, or Codex cannot silently enable USB debugging or install an app on a locked phone. Use a temporary compatible display or another legitimately authorized path to configure the phone.
-
-## Architecture
-
-- `lib/main.dart`: small Flutter on-device setup/dashboard.
-- `platform/android/.../MainActivity.kt`: Flutter ↔ Android control channel.
-- `platform/android/.../ServerService.kt`: actual Telegram, RSS, scheduling, AI logic in a low-RAM foreground worker.
-- `platform/android/.../SecretStore.kt`: hardware-backed Android Keystore encryption when supported.
-- `platform/android/.../SystemReport.kt`: Android telemetry.
-- `core/src/lib.rs`: Rust JNI RSS deduplication helper.
-- `tool/bootstrap.sh`: generate Android host and overlay Kotlin files.
-- `.github/workflows/android.yml`: test, cross-compile Rust, build APK and publish workflow artifact.
-
-## Safety / known limits
-
-- GitHub Actions creates a **debug-key-signed release APK for evaluation** under Flutter's default template signing, not a production keystore release. Configure stable private signing before publishing auto-updates; updating an app built with a different signing key may require uninstall/reinstall.
-- The phone needs initial authorized access for installation; ADB and Fastboot were not detected in the earlier diagnostics.
-- Telegram outages or Wi-Fi loss prevent instant notifications; no external independent watchdog is included in this MVP.
-- Battery health is not measured; temperature is battery sensor temperature, not necessarily CPU temperature.
-- AI usage tracking uses API-reported token counts or estimates; free-model rate limits still apply. Avoid setting paid model IDs unless you accept charges.
-- This MVP has no remote arbitrary code execution or OTA installation. Updates should be built and installed through a trusted signed release process.
-- Android versions and manufacturers restrict background services differently; continuous 24/7 operation cannot be guaranteed.
-- The app uses third-party RSS feeds, Telegram and OpenRouter. News headlines and prompts are transmitted to the AI provider only for the `/briefing` and `/ask` features.
-- Respect power and battery safety; do not leave a swollen or overheating phone permanently charging.
-
-## Development
-
-See [CODEX_PROMPT.md](CODEX_PROMPT.md) for a full follow-up engineering prompt. No personal names, emails, API keys or personal data are embedded in this project.
+Do not store confidential personal data in repo files or logs. GitHub Actions is not a continuously running server or a precise clock. This repository contains source code only. Keep private data and account credentials outside Git, particularly if the repository is public.

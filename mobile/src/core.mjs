@@ -1,0 +1,8 @@
+export const DEFAULT_MODEL='openrouter/free';
+export function isFreeModel(model){return model==='openrouter/free'||(typeof model==='string'&&model.endsWith(':free'));}
+export function validLink(value){try {return ['https:','http:'].includes(new URL(value).protocol);} catch{return false;}}
+export function parseLocalDate(value){const m=/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(value.trim());if(!m)return null;const [y,mo,d,h,mi]=m.slice(1).map(Number);const date=new Date(y,mo-1,d,h,mi);return date.getFullYear()===y&&date.getMonth()===mo-1&&date.getDate()===d&&date.getHours()===h&&date.getMinutes()===mi?date:null;}
+export function upcoming(tasks,now=Date.now()){return tasks.filter(t=>!t.done&&t.due&&new Date(t.due).getTime()>=now).sort((a,b)=>new Date(a.due)-new Date(b.due));}
+export function normalizeArticle(a){if(!a||!a.title||!validLink(a.url))return null;return {id:String(a.id||a.url),title:String(a.title),summary:String(a.summary||''),source:String(a.source||'Source'),category:String(a.category||'General'),url:a.url,image:validLink(a.image)?a.image:null,published:String(a.published||'')};}
+export function mergeFeed(oldItems,newItems){const map=new Map();[...oldItems,...newItems].forEach(a=>{const item=normalizeArticle(a);if(item)map.set(item.url,item);});return [...map.values()].sort((a,b)=>(Date.parse(b.published)||0)-(Date.parse(a.published)||0));}
+export function firestoreValue(value){if(value?.stringValue!==undefined)return value.stringValue;if(value?.booleanValue!==undefined)return value.booleanValue;if(value?.timestampValue!==undefined)return value.timestampValue;return null;}
