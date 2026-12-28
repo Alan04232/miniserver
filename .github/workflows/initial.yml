@@ -1,4 +1,4 @@
-name: Publish signed HELIX v0.4.0
+name: Publish signed HELIX v0.4.1
 on:
   push:
     branches: [main]
@@ -16,10 +16,10 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           github-token: ${{ github.token }}
-          run-id: 52391394619
+          run-id: 52396000899
           name: HELIX-Android-arm64
           path: candidate
-      - name: Verify settings update
+      - name: Verify interface update
         run: |
           set -euo pipefail
           python3 .github/initial/assemble.py
@@ -31,16 +31,16 @@ jobs:
           "$analyzer" manifest print HELIX-arm64.apk > manifest.xml
           python3 scripts/verify_android.py --manifest manifest.xml
           test "$("$analyzer" manifest application-id HELIX-arm64.apk)" = com.alan.helix
-          test "$("$analyzer" manifest version-name HELIX-arm64.apk)" = 0.4.0
-          test "$("$analyzer" manifest version-code HELIX-arm64.apk)" = 5
+          test "$("$analyzer" manifest version-name HELIX-arm64.apk)" = 0.4.1
+          test "$("$analyzer" manifest version-code HELIX-arm64.apk)" = 6
           sha256sum HELIX-arm64.apk > SHA256SUMS.txt
       - name: Publish Android download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.4.0 HELIX-arm64.apk SHA256SUMS.txt SIGNING-CERT-SHA256.txt --target 61b01b0fd9a0e7659a64531fef1e7ed2220ae550 --title "HELIX v0.4.0 for Android" --notes 'Install over v0.3.1. Customize optional panels in Settings. Check for updates to apply optional reminder and home feed presets without reinstalling. App code changes still require an APK. Physical device testing pending.
+          gh release create v0.4.1 HELIX-arm64.apk SHA256SUMS.txt SIGNING-CERT-SHA256.txt --target 56d5dcdb67c82ad62b03a2c50c181e46c460e117 --title "HELIX v0.4.1 for Android" --notes 'Install over v0.4.0. Interface improvements only: clearer navigation, larger task controls, more visible feedback and a fixed chat composer. No changes to saved data, permissions or services. Physical device testing pending.
 
           <!-- HELIX-PRESETS-1 {"revision":1,"minutes":[10,25,60],"stories":2} -->' --latest
-          gh release view v0.4.0 --json url,assets,isDraft,isPrerelease
-          gh release download v0.4.0 --pattern HELIX-arm64.apk --dir check
+          gh release view v0.4.1 --json url,assets,isDraft,isPrerelease
+          gh release download v0.4.1 --pattern HELIX-arm64.apk --dir check
           cmp HELIX-arm64.apk check/HELIX-arm64.apk
