@@ -1,6 +1,6 @@
 # HELIX — personal intelligence dashboard
 
-An independent, single-user Android assistant. No Cloudflare, autonomous agent runtime, paid VPS or OpenAI subscription needed. Android-only v0.2.0 security milestone, **not a production-ready APK**. See [SECURITY.md](SECURITY.md) for the threat model and outstanding tests.
+An independent, single-user Android assistant. No Cloudflare, autonomous agent runtime, paid VPS or OpenAI subscription needed. Download the [signed Android update](https://github.com/Alan04232/miniserver/releases/latest/download/HELIX-arm64.apk) from GitHub Releases. See [SECURITY.md](SECURITY.md) for the threat model and outstanding tests.
 
 ## Working in source
 - Dark mobile dashboard, news feed with source URL and optional image, tasks and date-based local notifications.
@@ -14,15 +14,15 @@ Install Node.js (22 LTS recommended), Android Studio/SDK if building locally, an
 
 ```powershell
 cd mobile
-npm install
-npx expo install --fix
+npm ci
+npx expo install --check
 npm test
 npx expo start
 ```
 
 Expo Go does not include the HELIX secure native transport. Use `npx expo run:android` with Android Studio/SDK configured for development, or install the standalone APK from GitHub Actions. The SDK is pinned to Expo 54 as a starting point; check `npx expo-doctor` and upgrade the SDK if your device tooling requires it. Date reminders are best-effort, depend on Android notification permissions and scheduling/battery policies; exact alarms and reboot restoration are not implemented. Don't use for safety-critical alarms.
 
-Open Settings, paste your own OpenRouter key, tap Save key, discover free models and optionally Test connection. The test uses an API request. User-entered chat is sent to the selected OpenRouter model; no private email is collected or sent in this version.
+In Settings, choose OpenRouter > Set up. Enter your own key, optionally discover models or test the connection, then save. Saved connections show only Edit and Delete. Edit opens empty credential fields. A blank OpenRouter replacement keeps the current key. Firebase requires sign-in again to replace the session. Delete clears the local connection and, for Firebase, cached articles. It does not revoke the provider key or delete cloud data. The test uses an API request. User-entered chat is sent to the selected OpenRouter model; Firebase email and password are used for sign-in only. On upgrade, the app removes legacy email, Firebase key, project and feed owner fields from ordinary workspace storage.
 
 ## Build the test APK on GitHub
 Open Actions > Build HELIX Android APK > Run workflow (main). The standard Linux runner checks network policies and dependencies, generates an ARM64 standalone release-mode APK with development signing, verifies the manifest and signature, and uploads `HELIX-Android-arm64` for 14 days. Download the artifact after a successful run and extract `HELIX-arm64.apk`. No Expo account or Firebase credentials are needed for the build. This is a test build, not a Play Store release.
@@ -30,7 +30,7 @@ Open Actions > Build HELIX Android APK > Run workflow (main). The standard Linux
 ## Firebase (Spark, no billing upgrade)
 1. Create a Firebase project. Enable Cloud Firestore and email/password Authentication. Create your personal user via Authentication > Users.
 2. In Firestore > Rules paste `firebase/firestore.rules` and publish. This allows only the owning authenticated user to read their news; client writes are blocked. Server Admin SDK uses IAM.
-3. Register a web app in Project Settings to obtain the Firebase web API key and project ID (REST integration does not require a native google-services.json). In HELIX Settings enter these, your email/password and Connect Firebase. Password is not persisted.
+3. Register a web app in Project Settings to obtain the Firebase web API key and project ID (REST integration does not require a native google-services.json). In HELIX Settings enter these, your email/password and tap Sign in and save. Password is not persisted.
 4. In GitHub repository Settings > Secrets and variables > Actions, add `HELIX_USER_ID` (Firebase auth user UID), `FIREBASE_SERVICE_ACCOUNT` (credentials JSON for a dedicated, least-privilege service account permitted to write/read Firestore), and optionally `OPENROUTER_API_KEY`. Never put them into commits or the app. Prefer short-lived federated credentials in future; do not use a broad owner key. This starter expects a service-account JSON key. If key creation is disallowed, don't bypass the policy.
 5. Review `automation/sources.json` and `FEED_HOSTS` in `automation/collect.py` for the fixed HTTPS feed allowlist. Redirects are rejected; only known public feed hosts should be added. Set repository variable `HELIX_AUTOMATION_ENABLED` to `true` only when ready. Run Collect HELIX news manually from Actions, then use Sync in the Intel tab. The cron is best effort; it may be delayed.
 6. Set a GitHub Actions spending limit / stop usage when budget is reached. Stay on Firebase Spark and use only OpenRouter free variants. External providers may change quotas.
@@ -49,7 +49,7 @@ Dry run fetches RSS and prints extracted articles, but does not call AI or write
 - Cloud task/profile/chat sync with owner-scoped write rules and conflict resolution.
 - Recurrence, improved timezone handling, alarm reliability and reboot recovery.
 - Google Calendar and Gmail delegated OAuth with minimal scopes and explicit opt-in; job/research source configuration UI.
-- Android end-to-end testing, dependency lockfile and signed APK release.
+- Physical Android end-to-end testing.
 
 Do not store confidential personal data in repo files or logs. GitHub Actions is not a continuously running server or a precise clock. This repository contains source code only. Keep private data and account credentials outside Git, particularly if the repository is public.
 
@@ -57,13 +57,13 @@ Do not store confidential personal data in repo files or logs. GitHub Actions is
 
 The normal Android workflow builds a **development-signed test APK**, not a stable release. For production, use [Publish HELIX Android release](https://github.com/Alan04232/miniserver/actions/workflows/release.yml). The GitHub Actions runner builds, independently signs, checks the APK certificate fingerprint and final manifest, and publishes the APK plus checksum to GitHub Releases. No Firebase or OpenRouter credentials are needed to build.
 
-One-time signing setup on your Windows computer (JDK and GitHub CLI installed, authenticated as repo owner):
+For existing releases restore the original helix-release.p12 to %USERPROFILE%\.helix-signing before setup. Generating a new key breaks updates. One-time signing setup on your Windows computer (JDK and GitHub CLI installed, authenticated as repo owner):
 ```powershell
 gh auth login
 powershell -ExecutionPolicy Bypass -File scripts/setup-release-signing.ps1
 ```
 The script generates or reuses a private PKCS12 key outside the repository. It uploads the keystore and password as GitHub Actions secrets and sets the public expected certificate fingerprint as a repository variable. Keep a secure offline backup; do not commit or share your private signing key. Alternatively, configure those two secrets and the fingerprint variable manually.
 
-Changes to mobile/app.json on main automatically start a production release attempt. To retry manually, on GitHub, open **Actions > Publish HELIX Android release > Run workflow**, select main, and check the run result. The APK appears under [Releases](https://github.com/Alan04232/miniserver/releases) only after a successful signing and verification run. For later releases increase both the semantic version in mobile/app.json and mobile/package.json and the Android versionCode; do not reuse tags or signing keys from other apps.
+To publish after configuring the existing production signing key, on GitHub, open **Actions > Publish HELIX Android release > Run workflow**, select main, and check the run result. The APK appears under [Releases](https://github.com/Alan04232/miniserver/releases) only after a successful signing and verification run. For later releases increase both the semantic version in mobile/app.json and mobile/package.json and the Android versionCode; do not reuse tags or signing keys from other apps.
 
 In HELIX, **Settings > App updates > Check for updates** queries only this repository's public latest stable GitHub release. It compares numeric versions, validates the official APK asset, and opens the trusted GitHub release page on explicit user action. Download the ARM64 APK and use Android's standard installer. The app never installs code silently and does not request package-install permissions. Android checks package identity and signature on updates. If you previously installed a development-signed APK, Android will reject the production APK as an update; uninstalling deletes local task/chat data, so preserve important information first. Subsequent production builds must retain the same signing key and increase versionCode.

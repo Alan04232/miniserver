@@ -1,4 +1,4 @@
-name: Publish signed HELIX v0.3.0
+name: Publish signed HELIX v0.3.1
 on:
   push:
     branches: [main]
@@ -16,10 +16,10 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           github-token: ${{ github.token }}
-          run-id: 52366043431
-          name: release-candidate
+          run-id: 52370811455
+          name: HELIX-Android-arm64
           path: candidate
-      - name: Verify first release
+      - name: Verify privacy update
         run: |
           set -euo pipefail
           python3 .github/initial/assemble.py
@@ -31,13 +31,14 @@ jobs:
           "$analyzer" manifest print HELIX-arm64.apk > manifest.xml
           python3 scripts/verify_android.py --manifest manifest.xml
           test "$("$analyzer" manifest application-id HELIX-arm64.apk)" = com.alan.helix
-          test "$("$analyzer" manifest version-name HELIX-arm64.apk)" = 0.3.0
+          test "$("$analyzer" manifest version-name HELIX-arm64.apk)" = 0.3.1
+          test "$("$analyzer" manifest version-code HELIX-arm64.apk)" = 4
           sha256sum HELIX-arm64.apk > SHA256SUMS.txt
       - name: Publish Android download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.3.0 HELIX-arm64.apk SHA256SUMS.txt SIGNING-CERT-SHA256.txt --target e07d82025b59df6db20839836a219d84ca68b93b --title "HELIX v0.3.0 for Android" --notes "Download HELIX-arm64.apk under Assets on your Android phone. Includes tasks, reminders, news, optional OpenRouter chat and a manual update check in Settings. First release, physical-device testing pending." --latest
-          gh release view v0.3.0 --json url,assets,isDraft,isPrerelease
-          gh release download v0.3.0 --pattern HELIX-arm64.apk --dir check
+          gh release create v0.3.1 HELIX-arm64.apk SHA256SUMS.txt SIGNING-CERT-SHA256.txt --target ab98a129e50e7605881546feb8bace8d9add01d8 --title "HELIX v0.3.1 for Android" --notes "Download HELIX-arm64.apk under Assets on your Android phone. Install over v0.3.0. Saved connections show only Edit and Delete. The first launch migrates old settings and removes credential fields from ordinary app storage. Physical-device testing pending." --latest
+          gh release view v0.3.1 --json url,assets,isDraft,isPrerelease
+          gh release download v0.3.1 --pattern HELIX-arm64.apk --dir check
           cmp HELIX-arm64.apk check/HELIX-arm64.apk
