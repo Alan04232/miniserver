@@ -5,7 +5,7 @@ An independent, single-user Android assistant. No Cloudflare, autonomous agent r
 ## Working in source
 - Dark mobile dashboard, news feed with source URL and optional image, tasks and date-based local notifications.
 - Local persistence for tasks, chats, and cached articles; OpenRouter key and Firebase refresh credentials in Expo SecureStore.
-- Free-only OpenRouter model discovery, chat and connection test.
+- Free-only OpenRouter model discovery, chat, connection test and natural-language task drafts that require review before saving.
 - Firebase email/password login and authenticated news download, plus private Firestore rules.
 - Python RSS collector with URL deduplication, optional batched AI summaries and source-excerpt fallback. GitHub Actions workflow is opt-in and runs twice daily.
 
@@ -23,6 +23,9 @@ npx expo start
 For local notification testing, use a compatible Expo Go client or development build. For a standalone native Android debug build, run `npx expo run:android` with Android Studio/SDK configured. The SDK is pinned to Expo 54 as a starting point; check `npx expo-doctor` and upgrade the SDK if your device tooling requires it. Date reminders are best-effort, depend on Android notification permissions and scheduling/battery policies; exact alarms and reboot restoration are not implemented. Don't use for safety-critical alarms.
 
 Open Settings, paste your own OpenRouter key, tap Save key, discover free models and optionally Test connection. The test uses an API request. User-entered chat is sent to the selected OpenRouter model; no private email is collected or sent in this version.
+
+## Build the test APK on GitHub
+Open Actions > Build HELIX Android APK > Run workflow (main). The standard Linux runner generates an ARM64 standalone release-mode APK with development signing, verifies the signature, and uploads `HELIX-Android-arm64` for 14 days. Download the artifact after a successful run and extract `HELIX-arm64.apk`. No Expo account or Firebase credentials are needed for the build. This is a test build, not a Play Store release.
 
 ## Firebase (Spark, no billing upgrade)
 1. Create a Firebase project. Enable Cloud Firestore and email/password Authentication. Create your personal user via Authentication > Users.
@@ -44,7 +47,7 @@ Dry run fetches RSS and prints extracted articles, but does not call AI or write
 ## Next milestones
 - Native FCM push delivery and notification permission handling (trusted workflow sender; never embed credentials).
 - Cloud task/profile/chat sync with owner-scoped write rules and conflict resolution.
-- Natural-language task extraction with user confirmation, recurrence, timezone handling, alarm reliability and reboot recovery.
+- Recurrence, improved timezone handling, alarm reliability and reboot recovery.
 - Google Calendar and Gmail delegated OAuth with minimal scopes and explicit opt-in; job/research source configuration UI.
 - Android end-to-end testing, dependency lockfile and signed APK release.
 
