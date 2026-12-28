@@ -20,3 +20,24 @@ export function parseRelease(data){
   if(data.html_url!==url||!Array.isArray(data.assets)||!data.assets.some(a=>a?.name==='HELIX-arm64.apk'&&a.browser_download_url===assetUrl&&Number.isSafeInteger(a.size)&&a.size>0&&a.state==='uploaded'))throw Error('Official APK is missing from the release.');
   return {version,url};
 }
+
+// Display and scheduling preferences only. No scripts, links or actions.
+export const defaults={revision:0,minutes:[15,30,60],stories:3};
+export function preferences(value){
+  if(!value||Object.keys(value).sort().join(',')!=='minutes,revision,stories'||
+    !Number.isSafeInteger(value.revision)||value.revision<1||
+    !Number.isInteger(value.stories)||value.stories<1||value.stories>5||
+    !Array.isArray(value.minutes)||value.minutes.length<1||value.minutes.length>4||
+    new Set(value.minutes).size!==value.minutes.length||
+    !value.minutes.every(m=>Number.isInteger(m)&&m>0&&m<=1440))return null;
+  return {revision:value.revision,minutes:value.minutes,stories:value.stories};
+}
+export function presetFromNotes(body){
+  const raw=typeof body==='string'&&body.match(/<!-- HELIX-PRESETS-1 (\{[^\r\n]{1,256}\}) -->/);
+  try{return raw?preferences(JSON.parse(raw[1])):null;}catch{return null;}
+}
+export function quickDate(minutes,now=Date.now()){
+  const d=new Date(Math.ceil((now+minutes*60000)/60000)*60000);
+  const pad=n=>String(n).padStart(2,'0');
+  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
+}

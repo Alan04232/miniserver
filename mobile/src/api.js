@@ -1,4 +1,4 @@
-import {LATEST_RELEASE_API,parseRelease} from './updates.mjs';
+import {LATEST_RELEASE_API,parseRelease,presetFromNotes} from './updates.mjs';
 import {NativeModules} from 'react-native';
 import {isFreeModel,firestoreValue,normalizeArticle,parseTaskDraft} from './core.mjs';
 async function json(url,options={}){
@@ -23,4 +23,4 @@ export async function draftTask(key,model,instruction,now=new Date()){
   return parseTaskDraft(answer);
 }
 
-export async function fetchLatestRelease(){try{return parseRelease(await json(LATEST_RELEASE_API));}catch(e){if(e.status===404)return null;throw e;}}
+export async function fetchLatestRelease(){try{const data=await json(LATEST_RELEASE_API);return {...parseRelease(data),preset:presetFromNotes(data.body)};}catch(e){if(e.status===404)return null;throw e;}}
