@@ -124,6 +124,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: production-signed-apk
@@ -141,4 +144,6 @@ jobs:
             echo "::error::Release already exists. Increase version and Android versionCode before publishing."
             exit 1
           fi
-          gh release create "$tag" dist/HELIX-arm64.apk dist/SHA256SUMS.txt dist/SIGNING-CERT-SHA256.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "HELIX $VERSION" --notes "Android ARM64 release. Android versionCode: $VERSION_CODE. Verify the APK SHA-256 and signing certificate. In-app update check: Settings > App updates." --latest
+          bash scripts/release-delta.sh dist
+          shopt -s nullglob
+          gh release create "$tag" dist/HELIX-arm64.apk dist/HELIX-from-*.delta dist/SHA256SUMS.txt dist/SIGNING-CERT-SHA256.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "HELIX $VERSION" --notes "Android ARM64 release. Android versionCode: $VERSION_CODE. Verify the APK SHA-256 and signing certificate. In-app update check: Settings > App updates." --latest
