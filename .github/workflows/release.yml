@@ -1,10 +1,6 @@
 name: Publish HELIX Android release
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - mobile/app.json
 permissions:
   contents: read
 concurrency:
