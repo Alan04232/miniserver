@@ -25,7 +25,7 @@ jobs:
           python3 .github/initial/assemble.py
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           "$signer" verify --verbose --print-certs HELIX-arm64.apk | tee certs
-          awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}' certs > SIGNING-CERT-SHA256.txt
+          awk '/certificate SHA-256 digest:/ {print $NF}' certs > SIGNING-CERT-SHA256.txt
           test "$(cat SIGNING-CERT-SHA256.txt)" = 8352daff338f1a06985fdfc41a0e78b6302dabb2af2bb8948b494c80d104e81d
           analyzer=$(find "$ANDROID_HOME/cmdline-tools" -name apkanalyzer | sort -V | tail -n 1)
           "$analyzer" manifest print HELIX-arm64.apk > manifest.xml
@@ -39,3 +39,5 @@ jobs:
         run: |
           gh release create v0.3.0 HELIX-arm64.apk SHA256SUMS.txt SIGNING-CERT-SHA256.txt --target e07d82025b59df6db20839836a219d84ca68b93b --title "HELIX v0.3.0 for Android" --notes "Download HELIX-arm64.apk under Assets on your Android phone. Includes tasks, reminders, news, optional OpenRouter chat and a manual update check in Settings. First release, physical-device testing pending." --latest
           gh release view v0.3.0 --json url,assets,isDraft,isPrerelease
+          gh release download v0.3.0 --pattern HELIX-arm64.apk --dir check
+          cmp HELIX-arm64.apk check/HELIX-arm64.apk

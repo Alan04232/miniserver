@@ -107,7 +107,7 @@ jobs:
           "$signer" sign --ks "$temp/signing.p12" --ks-key-alias helix --ks-pass env:HELIX_SIGNING_PASSWORD --key-pass env:HELIX_SIGNING_PASSWORD --out dist/HELIX-arm64.apk "$temp/aligned.apk"
           "$aligner" -c -P 16 4 dist/HELIX-arm64.apk
           "$signer" verify --verbose --print-certs dist/HELIX-arm64.apk > "$temp/certs"
-          actual=$(awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}' "$temp/certs")
+          actual=$(awk '/certificate SHA-256 digest:/ {print $NF}' "$temp/certs")
           [[ "${actual,,}" == "${EXPECTED_CERT,,}" ]]
           printf '%s\n' "${actual,,}" > dist/SIGNING-CERT-SHA256.txt
           "$analyzer" manifest print dist/HELIX-arm64.apk > "$temp/manifest.xml"
