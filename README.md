@@ -67,3 +67,15 @@ The script generates or reuses a private PKCS12 key outside the repository. It u
 To publish after configuring the existing production signing key, on GitHub, open **Actions > Publish HELIX Android release > Run workflow**, select main, and check the run result. The APK appears under [Releases](https://github.com/Alan04232/miniserver/releases) only after a successful signing and verification run. For later releases increase both the semantic version in mobile/app.json and mobile/package.json and the Android versionCode; do not reuse tags or signing keys from other apps.
 
 In HELIX, **Settings > App updates > Check for updates** queries only this repository's public latest stable GitHub release. It compares numeric versions, validates the official APK asset, and opens the trusted GitHub release page on explicit user action. Download the ARM64 APK and use Android's standard installer. The app never installs code silently and does not request package-install permissions. Android checks package identity and signature on updates. If you previously installed a development-signed APK, Android will reject the production APK as an update; uninstalling deletes local task/chat data, so preserve important information first. Subsequent production builds must retain the same signing key and increase versionCode.
+
+## Settings in v0.4.0
+
+Customize HELIX controls visibility of Intel, Chat, AI task drafts and completed tasks. Hiding panels keeps local data and credentials. To delete a connection use its Delete button.
+
+App updates checks the existing GitHub latest stable release API. The optional release-note marker below offers numeric preferences to compatible phones. Apply presets now replaces the previous settings, including old shortcuts. No executable payload, URLs or additional permissions are accepted. Application code updates continue to use a signed APK.
+
+```
+<!-- HELIX-PRESETS-1 {"revision":1,"minutes":[10,25,60],"stories":2} -->
+```
+
+Increment revision for a new offer. Use 1–4 unique whole minutes from 1 through 1440 and a Home story count from 1 through 5. Keep the marker on one line. Shortcuts fill a local date and time and do not schedule a reminder until Add task is pressed.
