@@ -21,6 +21,7 @@ public final class NetworkPolicy {
     boolean approved = (host.equals("openrouter.ai") && query == null &&
         ((path.equals("/api/v1/models") && method.equals("GET") && !bearer) ||
          (path.equals("/api/v1/chat/completions") && method.equals("POST") && bearer)))
+      || (host.equals("api.github.com") && path.equals("/repos/Alan04232/miniserver/releases/latest") && method.equals("GET") && !bearer && query == null)
       || (host.equals("identitytoolkit.googleapis.com") && path.equals("/v1/accounts:signInWithPassword") && method.equals("POST") && !bearer && keyQuery(query))
       || (host.equals("securetoken.googleapis.com") && path.equals("/v1/token") && method.equals("POST") && !bearer && keyQuery(query))
       || (host.equals("firestore.googleapis.com") && path.matches("/v1/projects/[a-z0-9-]{6,30}/databases/\\(default\\)/documents/users/[A-Za-z0-9_-]{1,128}/news") && method.equals("GET") && bearer && query != null && query.matches("pageSize=100(&pageToken=[A-Za-z0-9_%.-]{1,2000})?"));

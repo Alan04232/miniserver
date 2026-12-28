@@ -1,3 +1,4 @@
+import {LATEST_RELEASE_API,parseRelease} from './updates.mjs';
 import {NativeModules} from 'react-native';
 import {isFreeModel,firestoreValue,normalizeArticle,parseTaskDraft} from './core.mjs';
 async function json(url,options={}){
@@ -5,7 +6,7 @@ async function json(url,options={}){
   if(!transport)throw Error('Native secure transport is unavailable. Install the HELIX Android APK, not Expo Go.');
   const headers=options.headers||{};
   const result=await transport.request(url,options.method||'GET',headers['Content-Type']||'',headers.Authorization||'',options.body||'');
-  if(result.status<200||result.status>=300)throw Error(({400:'Invalid request or credentials.',401:'Authentication failed.',403:'Access denied. Verify permissions.',429:'Rate limit reached. Try later.'})[result.status]||'Service request failed ('+result.status+').');
+  if(result.status<200||result.status>=300){const error=Error(({400:'Invalid request or credentials.',401:'Authentication failed.',403:'Access denied. Verify permissions.',429:'Rate limit reached. Try later.'})[result.status]||'Service request failed ('+result.status+').');error.status=result.status;throw error;}
   try{return JSON.parse(result.body);}catch{throw Error('Invalid service response.');}
 }
 export async function loadApprovedImage(url){const transport=NativeModules.HelixNetwork;if(!transport)throw Error('Install the Android APK for secure image loading.');return transport.image(url);}
@@ -21,3 +22,5 @@ export async function draftTask(key,model,instruction,now=new Date()){
   const answer=await chat(key,model,[{role:'system',content:'Convert the user request into a draft task. Return only JSON with title (string, <=160 chars) and due (local YYYY-MM-DD HH:mm string or null). Current local time: '+localNow+'. Time zone: '+Intl.DateTimeFormat().resolvedOptions().timeZone+'. Resolve relative dates from that time. If a precise time is missing or unclear, use null; never invent one. The user will review the draft before it is saved.'},{role:'user',content:instruction}]);
   return parseTaskDraft(answer);
 }
+
+export async function fetchLatestRelease(){try{return parseRelease(await json(LATEST_RELEASE_API));}catch(e){if(e.status===404)return null;throw e;}}

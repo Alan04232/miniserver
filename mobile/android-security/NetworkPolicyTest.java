@@ -15,6 +15,11 @@ public class NetworkPolicyTest {
   denied(()->NetworkPolicy.image("https://127.0.0.1/test.png"));
   denied(()->NetworkPolicy.image("https://nasa.gov.evil.example/test.png"));
   NetworkPolicy.image("https://www.nasa.gov/photo.jpg");
-  System.out.println("13 Android network policy checks passed");
+  NetworkPolicy.api("https://api.github.com/repos/Alan04232/miniserver/releases/latest","GET",false);
+  denied(()->NetworkPolicy.api("https://api.github.com/repos/other/miniserver/releases/latest","GET",false));
+  denied(()->NetworkPolicy.api("https://api.github.com/repos/Alan04232/miniserver/releases/latest","GET",true));
+  denied(()->NetworkPolicy.api("https://api.github.com/repos/Alan04232/miniserver/releases/latest?x=1","GET",false));
+  denied(()->NetworkPolicy.api("https://api.github.com/repos/Alan04232/miniserver/releases/latest","POST",false));
+  System.out.println("18 Android network policy checks passed");
  }
 }

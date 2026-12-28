@@ -31,3 +31,6 @@ References:
 - OWASP SSRF prevention: https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
 - Firebase security checklist: https://firebase.google.com/support/guides/security-checklist
 - Firebase API key restrictions: https://firebase.google.com/docs/projects/api-keys
+
+### Stable APK updates
+The release lookup is an unauthenticated GET to the exact repository-specific GitHub API path; no API keys or Firebase tokens are sent. The client accepts only stable semantic-version tags with an uploaded official APK asset and opens a fixed GitHub release page after confirmation. The Android installer enforces signing continuity; the helper does not download or install arbitrary executables. The production workflow separates dependency build, private signing, and release publication, checks the pinned certificate fingerprint, and publishes APK and certificate SHA-256 hashes. Restrict GitHub repository and signing-secret access, keep an offline signing-key backup, and never change the fingerprint as part of routine updates. This does not protect against compromise of the repository owner, trusted runner, or signing key.

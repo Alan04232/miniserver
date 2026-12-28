@@ -1,12 +1,12 @@
 {
   "name": "helix-mobile",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "main": "index.js",
   "scripts": {
     "start": "expo start --android",
     "android": "expo start --android",
-    "test": "node --test src/core.test.mjs src/security-config.test.cjs"
+    "test": "node --test src/core.test.mjs src/security-config.test.cjs src/updates.test.mjs"
   },
   "dependencies": {
     "expo": "~54.0.0",

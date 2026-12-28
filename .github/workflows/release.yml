@@ -1,0 +1,144 @@
+name: Publish HELIX Android release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: helix-production-release
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    outputs:
+      version: ${{ steps.metadata.outputs.version }}
+      code: ${{ steps.metadata.outputs.code }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Read release metadata
+        id: metadata
+        run: |
+          node - <<'JS' >> "$GITHUB_OUTPUT"
+          const app=require('./mobile/app.json').expo;
+          if(!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(app.version)||!Number.isSafeInteger(app.android.versionCode)||app.android.versionCode<1||app.android.package!=='com.alan.helix'||require('./mobile/package.json').version!==app.version) process.exit(1);
+          console.log('version='+app.version);
+          console.log('code='+app.android.versionCode);
+          JS
+      - name: Run Python collector tests
+        run: python3 -m unittest discover -s automation -p 'test_*.py'
+      - name: Test native network destination policy
+        run: |
+          mkdir -p /tmp/helix-policy
+          javac -d /tmp/helix-policy mobile/android-security/NetworkPolicy.java mobile/android-security/NetworkPolicyTest.java
+          java -cp /tmp/helix-policy com.alan.helix.security.NetworkPolicyTest
+      - name: Install Expo dependencies and validate versions
+        working-directory: mobile
+        run: |
+          npm install --no-audit --no-fund
+          npx expo install --fix
+          npm test
+          npm audit --omit=dev --audit-level=high
+      - name: Generate Android project
+        working-directory: mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Validate generated Android security configuration
+        run: python3 scripts/verify_android.py mobile/android/app/src/main
+      - name: Build installable ARM64 APK (development signing)
+        working-directory: mobile/android
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+      - name: Upload release candidate (not production signed)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-candidate
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 1
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-candidate
+          path: candidate
+      - name: Sign and verify stable APK
+        env:
+          HELIX_SIGNING_KEYSTORE_BASE64: ${{ secrets.HELIX_SIGNING_KEYSTORE_BASE64 }}
+          HELIX_SIGNING_PASSWORD: ${{ secrets.HELIX_SIGNING_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.HELIX_SIGNING_CERT_SHA256 }}
+          VERSION: ${{ needs.build.outputs.version }}
+          VERSION_CODE: ${{ needs.build.outputs.code }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ -z "$HELIX_SIGNING_KEYSTORE_BASE64" || -z "$HELIX_SIGNING_PASSWORD" || ! "$EXPECTED_CERT" =~ ^[a-fA-F0-9]{64}$ ]]; then
+            echo "::error::Configure HELIX_SIGNING_KEYSTORE_BASE64, HELIX_SIGNING_PASSWORD and HELIX_SIGNING_CERT_SHA256 first."
+            exit 1
+          fi
+          temp=$(mktemp -d)
+          trap 'rm -rf "$temp"' EXIT
+          printf '%s' "$HELIX_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$temp/signing.p12"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          aligner="$(dirname "$signer")/zipalign"
+          analyzer=$(find "$ANDROID_HOME/cmdline-tools" -name apkanalyzer | sort -V | tail -n 1)
+          mkdir -p dist
+          "$aligner" -P 16 -f 4 candidate/app-release.apk "$temp/aligned.apk"
+          "$signer" sign --ks "$temp/signing.p12" --ks-key-alias helix --ks-pass env:HELIX_SIGNING_PASSWORD --key-pass env:HELIX_SIGNING_PASSWORD --out dist/HELIX-arm64.apk "$temp/aligned.apk"
+          "$aligner" -c -P 16 4 dist/HELIX-arm64.apk
+          "$signer" verify --verbose --print-certs dist/HELIX-arm64.apk > "$temp/certs"
+          actual=$(awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}' "$temp/certs")
+          [[ "${actual,,}" == "${EXPECTED_CERT,,}" ]]
+          printf '%s\n' "${actual,,}" > dist/SIGNING-CERT-SHA256.txt
+          "$analyzer" manifest print dist/HELIX-arm64.apk > "$temp/manifest.xml"
+          python3 scripts/verify_android.py --manifest "$temp/manifest.xml"
+          [[ "$("$analyzer" manifest application-id dist/HELIX-arm64.apk)" == com.alan.helix ]]
+          [[ "$("$analyzer" manifest version-name dist/HELIX-arm64.apk)" == "$VERSION" ]]
+          [[ "$("$analyzer" manifest version-code dist/HELIX-arm64.apk)" == "$VERSION_CODE" ]]
+          (cd dist && sha256sum HELIX-arm64.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: production-signed-apk
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    needs: [build, sign]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: production-signed-apk
+          path: dist
+      - name: Create immutable-version release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          VERSION_CODE: ${{ needs.build.outputs.code }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release already exists. Increase version and Android versionCode before publishing."
+            exit 1
+          fi
+          gh release create "$tag" dist/HELIX-arm64.apk dist/SHA256SUMS.txt dist/SIGNING-CERT-SHA256.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "HELIX $VERSION" --notes "Android ARM64 release. Android versionCode: $VERSION_CODE. Verify the APK SHA-256 and signing certificate. In-app update check: Settings > App updates." --latest

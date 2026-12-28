@@ -52,3 +52,18 @@ Dry run fetches RSS and prints extracted articles, but does not call AI or write
 - Android end-to-end testing, dependency lockfile and signed APK release.
 
 Do not store confidential personal data in repo files or logs. GitHub Actions is not a continuously running server or a precise clock. This repository contains source code only. Keep private data and account credentials outside Git, particularly if the repository is public.
+
+## Production Android release and in-app updates (v0.3.0)
+
+The normal Android workflow builds a **development-signed test APK**, not a stable release. For production, use [Publish HELIX Android release](https://github.com/Alan04232/miniserver/actions/workflows/release.yml). The GitHub Actions runner builds, independently signs, checks the APK certificate fingerprint and final manifest, and publishes the APK plus checksum to GitHub Releases. No Firebase or OpenRouter credentials are needed to build.
+
+One-time signing setup on your Windows computer (JDK and GitHub CLI installed, authenticated as repo owner):
+```powershell
+gh auth login
+powershell -ExecutionPolicy Bypass -File scripts/setup-release-signing.ps1
+```
+The script generates or reuses a private PKCS12 key outside the repository. It uploads the keystore and password as GitHub Actions secrets and sets the public expected certificate fingerprint as a repository variable. Keep a secure offline backup; do not commit or share your private signing key. Alternatively, configure those two secrets and the fingerprint variable manually.
+
+On GitHub, open **Actions > Publish HELIX Android release > Run workflow**, select main, and check the run result. The APK appears under [Releases](https://github.com/Alan04232/miniserver/releases) only after a successful signing and verification run. For later releases increase both the semantic version in mobile/app.json and mobile/package.json and the Android versionCode; do not reuse tags or signing keys from other apps.
+
+In HELIX, **Settings > App updates > Check for updates** queries only this repository's public latest stable GitHub release. It compares numeric versions, validates the official APK asset, and opens the trusted GitHub release page on explicit user action. Download the ARM64 APK and use Android's standard installer. The app never installs code silently and does not request package-install permissions. Android checks package identity and signature on updates. If you previously installed a development-signed APK, Android will reject the production APK as an update; uninstalling deletes local task/chat data, so preserve important information first. Subsequent production builds must retain the same signing key and increase versionCode.
