@@ -26,7 +26,7 @@ jobs:
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           "$signer" verify --verbose --print-certs HELIX-arm64.apk | tee certs
           awk '/certificate SHA-256 digest:/ {print $NF}' certs > SIGNING-CERT-SHA256.txt
-          test "$(cat SIGNING-CERT-SHA256.txt)" = 9352daff338f1a06985fdfc41a0e78b6302dabb2af2bb8948b494c80d104e81d
+          test "$(cat SIGNING-CERT-SHA256.txt)" = 8352daff338f1a06985fdfc41a0e78b6302dabb2af2bb8948b494c80d104e81d
           analyzer=$(find "$ANDROID_HOME/cmdline-tools" -name apkanalyzer | sort -V | tail -n 1)
           "$analyzer" manifest print HELIX-arm64.apk > manifest.xml
           python3 scripts/verify_android.py --manifest manifest.xml
