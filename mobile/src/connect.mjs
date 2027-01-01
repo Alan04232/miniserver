@@ -14,3 +14,12 @@ export async function connectNews({project,apiKey,email,password},signIn,fetchNe
   }
   return {connection:{uid,refresh,project,apiKey,cacheId:String(Date.now())},articles};
 }
+
+export function newsDefaults(project='',apiKey=''){
+  project=project.trim();
+  apiKey=apiKey.trim();
+  if(!project&&!apiKey)return null;
+  if(!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)||!/^AIza[\w-]{35}$/.test(apiKey))
+    throw Error('Set both Firebase client values or leave both empty.');
+  return {project,apiKey};
+}

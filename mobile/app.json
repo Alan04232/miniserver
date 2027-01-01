@@ -2,17 +2,18 @@
   "expo": {
     "name": "HELIX",
     "slug": "helix-personal",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "android": {
       "package": "com.alan.helix",
+      "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
       "allowBackup": false,
-      "versionCode": 9,
+      "versionCode": 10,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.CAMERA",
@@ -33,7 +34,8 @@
           "configureAndroidBackup": false
         }
       ],
-      "./plugins/withHelixSecurity"
+      "./plugins/withHelixSecurity",
+      "./plugins/withKeyboard"
     ],
     "platforms": [
       "android"

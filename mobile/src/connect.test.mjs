@@ -14,3 +14,13 @@ test('reject invalid project before authentication and fail closed on denied acc
  await assert.rejects(connectNews({...fields,project:'bad/id'},assert.fail,assert.fail),/project ID/);
  await assert.rejects(connectNews(fields,auth,async()=>{throw {status:403}}),/inaccessible/);
 });
+
+import {newsDefaults} from './connect.mjs';
+test('optional build defaults accept only a complete Firebase client configuration',()=>{
+ const key='AIza'+'a'.repeat(35);
+ assert.equal(newsDefaults(),null);
+ assert.throws(()=>newsDefaults('test-news'));
+ assert.throws(()=>newsDefaults('',key));
+ assert.throws(()=>newsDefaults('test-news','{"private_key":"example"}'));
+ assert.deepEqual(newsDefaults('test-news',key),{project:'test-news',apiKey:key});
+});
