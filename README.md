@@ -3,18 +3,19 @@
 An independent, single-user Android assistant. No Cloudflare, autonomous agent runtime, paid VPS or OpenAI subscription needed. Download the [signed Android update](https://github.com/Alan04232/miniserver/releases/latest/download/HELIX-arm64.apk) from GitHub Releases. See [SECURITY.md](SECURITY.md) for the threat model and outstanding tests.
 
 ## Working in source
-- Dark mobile dashboard, news feed with source URL and optional image, tasks and date-based local notifications.
+- Light glass dashboard with a task completion dial, news feed with source URL and optional image, tasks and date-based local notifications.
 - Local persistence for tasks, chats, and cached articles; OpenRouter key and Firebase refresh credentials in Expo SecureStore.
 - Free-only OpenRouter model discovery, chat, connection test and natural-language task drafts that require review before saving.
 - Firebase email/password login and authenticated news download, plus private Firestore rules.
 - Python RSS collector with URL deduplication, optional batched AI summaries and source-excerpt fallback. GitHub Actions workflow is opt-in and runs twice daily.
 
 ## Start on your Windows/Android development machine
-Install Node.js (22 LTS recommended), Android Studio/SDK if building locally, and an Expo-compatible environment.
+Install stable Rust for the build-time glass renderer and Node.js (22 LTS recommended), Android Studio/SDK if building locally, and an Expo-compatible environment.
 
 ```powershell
 cd mobile
 npm ci
+npm run glass
 npx expo install --check
 npm test
 npx expo start
@@ -30,7 +31,7 @@ Open Actions > Build HELIX Android APK > Run workflow (main). The standard Linux
 ## Firebase (Spark, no billing upgrade)
 1. Create a Firebase project. Enable Cloud Firestore and email/password Authentication. Create your personal user via Authentication > Users.
 2. In Firestore > Rules paste `firebase/firestore.rules` and publish. This allows only the owning authenticated user to read their news; client writes are blocked. Server Admin SDK uses IAM.
-3. Register a web app in Project Settings to obtain the Firebase web API key and project ID (REST integration does not require a native google-services.json). In HELIX Settings enter these, your email/password and tap Sign in and save. Password is not persisted.
+3. Register a web app in Project Settings to obtain the Firebase web API key and project ID (REST integration does not require a native google-services.json). In HELIX Settings enter these, your email/password and tap Verify and connect. Password is not persisted.
 4. In GitHub repository Settings > Secrets and variables > Actions, add `HELIX_USER_ID` (Firebase auth user UID), `FIREBASE_SERVICE_ACCOUNT` (credentials JSON for a dedicated, least-privilege service account permitted to write/read Firestore), and optionally `OPENROUTER_API_KEY`. Never put them into commits or the app. Prefer short-lived federated credentials in future; do not use a broad owner key. This starter expects a service-account JSON key. If key creation is disallowed, don't bypass the policy.
 5. Review `automation/sources.json` and `FEED_HOSTS` in `automation/collect.py` for the fixed HTTPS feed allowlist. Redirects are rejected; only known public feed hosts should be added. Set repository variable `HELIX_AUTOMATION_ENABLED` to `true` only when ready. Run Collect HELIX news manually from Actions, then use Sync in the Intel tab. The cron is best effort; it may be delayed.
 6. Set a GitHub Actions spending limit / stop usage when budget is reached. Stay on Firebase Spark and use only OpenRouter free variants. External providers may change quotas.

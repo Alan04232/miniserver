@@ -1,3 +1,5 @@
+import rings from './glass/rings';
+import {connectNews} from './src/connect.mjs';
 import {restore,workspace} from './src/privacy.mjs';
 import Feather from '@expo/vector-icons/Feather';
 import React,{useEffect,useState,useRef} from 'react';
@@ -11,17 +13,28 @@ import appConfig from './app.json';
 import {compareVersions,defaults,preferences,quickDate} from './src/updates.mjs';
 import {fetchLatestRelease,listFreeModels,chat,signIn,refreshToken,fetchNews,draftTask,loadApprovedImage} from './src/api';
 Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowBanner:true,shouldShowList:true,shouldPlaySound:true,shouldSetBadge:false})});
-const C={bg:'#09111D',panel:'#111F31',border:'#26384D',text:'#F2F7FF',muted:'#A7BBD1',blue:'#60D7FA',green:'#55E0B6',amber:'#FFC475',red:'#FF9D9D'};
+const C={bg:'#EDF3FF',panel:'rgba(255,255,255,0.79)',border:'#FFFFFF',text:'#142343',muted:'#465875',blue:'#244BCD',green:'#006959',amber:'#944200',red:'#AC2447'};
+const Flow=()=> <Image pointerEvents="none" source={require('./glass/flow.png')} resizeMode="stretch" style={s.flow}/>;
+function Completion({tasks}){
+ const done=tasks.filter(t=>t.done).length;
+ const percent=tasks.length?Math.round(100*done/tasks.length):0;
+ return <View accessible accessibilityLabel={done+' of '+tasks.length+' tasks complete'} style={s.dial}>
+   <Image source={rings[percent]} style={s.flow}/>
+   <Text adjustsFontSizeToFit numberOfLines={1} style={s.percent}>{percent}%</Text>
+   <Text style={{color:C.muted,fontSize:11,fontWeight:'600'}}>Done</Text>
+ </View>;
+}
 const icons={Home:'home',Intel:'globe',Tasks:'check-square',Chat:'message-circle',Settings:'settings'};
 const Button=({label,onPress,secondary=false,disabled=false,icon,danger=false})=>
  <Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress}
- style={({pressed})=>[s.button,secondary&&s.secondary,danger&&{borderColor:'#694353'},disabled&&{opacity:.5},pressed&&s.pressed]}>
+ style={({pressed})=>[s.button,secondary&&s.secondary,danger&&{borderColor:'#F3B9CD'},disabled&&{opacity:.5},pressed&&s.pressed]}>
+ {!secondary&&<Flow/>}
  {icon&&<Feather name={icon} size={17} color={danger?C.red:secondary?C.blue:C.bg}/>}
  <Text style={[s.buttonText,secondary&&{color:C.blue},danger&&{color:C.red}]}>{label}</Text></Pressable>;
 function Field({label,...props}){
  const [focus,setFocus]=useState(false);
  return <View style={{gap:7}}><Text style={s.label}>{label}</Text>
- <TextInput accessibilityLabel={label} autoCapitalize="none" placeholderTextColor="#849AB4" selectionColor={C.blue}
+ <TextInput accessibilityLabel={label} autoCapitalize="none" placeholderTextColor="#667590" selectionColor={C.blue}
  onFocus={()=>setFocus(true)} onBlur={()=>setFocus(false)} style={[s.input,focus&&{borderColor:C.blue},props.multiline&&{maxHeight:124}]} {...props}/></View>;
 }
 const formatTime=value=>new Date(value).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
@@ -116,7 +129,12 @@ const makeDraft=()=>run(async()=>{if(!taskRequest.trim())throw Error('Describe y
 const addTask=()=>run(async()=>{const title=task.trim();if(!title)throw Error('Enter a task title.');const date=when.trim()?parseLocalDate(when):null;if(when.trim()&&(!date||date.getTime()<=Date.now()))throw Error('Use a future date: YYYY-MM-DD HH:mm.');let notif=null,warning='';if(date)try{notif=await notifyAt(title,date);if(!notif)warning=' Notification permission was not granted.';}catch(e){warning=' Reminder could not be scheduled: '+e.message;}setTasks(old=>[...old,{id:Date.now().toString(),title,due:date?.toISOString()||null,done:false,notif}]);setTask('');setWhen('');setTaskRequest('');setStatus('Task saved.'+warning);});
 const complete=async(t)=>{if(t.notif){try{await Notifications.cancelScheduledNotificationAsync(t.notif);}catch(e){setStatus('Could not cancel reminder: '+e.message);return;}}setTasks(old=>old.map(x=>x.id===t.id?{...x,done:true,notif:null}:x));};
 const remove=async(t)=>{if(t.notif)try{await Notifications.cancelScheduledNotificationAsync(t.notif);}catch(e){setStatus(e.message);return;}setTasks(old=>old.filter(x=>x.id!==t.id));};
-const login=()=>run(async()=>{if(!project.trim()||!fbKey.trim())throw Error('Enter Firebase project ID and web API key.');const d=await signIn(fbKey.trim(),email.trim(),password);if(typeof d.localId!=='string'||typeof d.refreshToken!=='string')throw Error('Invalid Firebase sign-in response.');const next={uid:d.localId,refresh:d.refreshToken,project:project.trim(),apiKey:fbKey.trim(),cacheId:String(Date.now())};await SecureStore.setItemAsync('firebase.session',JSON.stringify(next));if(session?.uid!==next.uid||session?.project!==next.project)setFeed([]);setSession(next);closeEditor();setStatus('Firebase signed in.');});
+const login=()=>run(async()=>{
+ const {connection,articles}=await connectNews({project,apiKey:fbKey,email,password},signIn,fetchNews);
+ await SecureStore.setItemAsync('firebase.session',JSON.stringify(connection));
+ setFeed(mergeFeed([],articles));setFilter('All');setSession(connection);closeEditor();
+ setStatus(articles.length?'Connected · '+articles.length+' articles loaded.':'Connected. Your private news feed is empty.');
+});
 const sync=()=>run(async()=>{if(!session)throw Error('Connect Firebase in Settings first.');const auth=await refreshToken(session.apiKey,session.refresh);const next={...session,refresh:auth.refresh_token||session.refresh};await SecureStore.setItemAsync('firebase.session',JSON.stringify(next));setSession(next);const news=await fetchNews(session.project,auth.id_token,session.uid);setFeed(old=>mergeFeed(old,news));setStatus('Synced '+news.length+' articles.');});
 const send=()=>run(async()=>{const text=prompt.trim();if(!text)return;if(text.length>8000)throw Error('Message is too long.');const next=[...messages,{role:'user',content:text}];setMessages(next);setPrompt('');const reply=await chat(key.trim(),model,[{role:'system',content:'You are HELIX, a personal engineering and productivity assistant. Be honest. Do not claim to have scheduled tasks or fetched current information unless supplied. Provide concise helpful answers.'},...next.slice(-12)]);setMessages(old=>[...old,{role:'assistant',content:reply}]);});
 const scroll=useRef(null);
@@ -131,8 +149,9 @@ const taskRows=(items)=>items.length?items.map(t=><View key={t.id} style={[s.pan
  <Text style={[s.small,!t.done&&t.due&&new Date(t.due)<new Date()&&{color:C.amber}]}>{dueText(t.due)}{t.notif?' · Reminder set':''}</Text></View>
  <Pressable accessibilityRole="button" accessibilityLabel={'Delete '+t.title} style={s.target} onPress={()=>Alert.alert('Delete task?',t.title,[{text:'Cancel'},{text:'Delete',style:'destructive',onPress:()=>remove(t)}])}>
  <Feather name="trash-2" size={19} color={C.red}/></Pressable></View>):<Text style={s.small}>No tasks here yet.</Text>;
-return <SafeAreaView style={s.safe}><StatusBar style="light"/>
- <View style={s.header}><Text style={s.brand}>HELIX</Text><View style={s.mode}>
+return <SafeAreaView style={s.safe}><StatusBar style="dark" backgroundColor="transparent" translucent/>
+ <Image pointerEvents="none" style={s.flow} resizeMode="stretch" source={require('./glass/sky.png')}/>
+ <View style={s.header}><View style={{flexDirection:'row',gap:9,alignItems:'center'}}><View style={s.mark}><Flow/><Feather name="layers" color="white" size={20}/></View><Text style={s.brand}>HELIX</Text></View><View style={s.mode}>
  <View style={{width:7,height:7,borderRadius:4,backgroundColor:session?C.green:C.muted}}/>
  <Text style={[s.small,{color:session?C.green:C.muted}]}>{session?'Cloud linked':'Local mode'}</Text></View></View>
  <ScrollView ref={scroll} key={tab} style={{flex:1}} contentContainerStyle={s.content} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
@@ -140,16 +159,21 @@ return <SafeAreaView style={s.safe}><StatusBar style="light"/>
  {!ready?<Text style={s.body}>{restoreFailed?'Could not open saved data. Close and reopen HELIX to retry.':'Loading local workspace…'}</Text>:<>
  {tab==='Home'&&<>
  <View style={{gap:4}}><Text style={s.hero}>Today</Text><Text style={s.small}>{new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</Text></View>
- <View style={[s.panel,{backgroundColor:'#102E40',borderColor:'#25546B',gap:12}]}>
- <View style={{flexDirection:'row',gap:8,alignItems:'center'}}><Feather name="clock" color={C.blue} size={17}/><Text style={s.eyebrow}>UP NEXT</Text></View>
- <Text style={s.focusTitle}>{next?.title||'No upcoming reminders'}</Text>
- {next&&<Text style={[s.body,{color:C.green}]}>{dueText(next.due)}</Text>}
+ <View style={[s.panel,{padding:18,gap:18}]}>
+ <View style={s.row}>
+   <View style={{flex:1,gap:7}}>
+    <View style={{flexDirection:'row',gap:7,alignItems:'center'}}><Feather name="clock" color={C.blue} size={16}/><Text style={s.eyebrow}>UP NEXT</Text></View>
+    <Text numberOfLines={3} style={s.focusTitle}>{next?.title||'No upcoming reminders'}</Text>
+    {next&&<Text style={[s.small,{color:C.green}]}>{dueText(next.due)}</Text>}
+   </View>
+   {visible('Completed tasks')&&<Completion tasks={tasks}/>}
+ </View>
  <Button icon={next?'calendar':'plus'} label={next?'Manage schedule':'Add a task'} onPress={()=>navigate('Tasks')}/></View>
- <View style={s.stats}>{[['Pending',tasks.filter(t=>!t.done).length,C.blue],['News',feed.length,C.text],['Done',tasks.filter(t=>t.done).length,C.green]].filter(([name])=>name!=='News'||visible('Intel')).map(([label,n,color])=>
- <Pressable accessibilityRole="button" onPress={()=>navigate(label==='News'?'Intel':'Tasks')} key={label} style={({pressed})=>[s.panel,{flex:1,padding:12,gap:2},pressed&&s.pressed]}><Text style={[s.number,{color}]}>{n}</Text><Text style={s.small}>{label}</Text></Pressable>)}</View>
+ <View style={s.stats}>{[['Pending',tasks.filter(t=>!t.done).length,C.blue],['News',feed.length,C.text],['Done',tasks.filter(t=>t.done).length,C.green]].filter(([name])=>(name!=='News'||visible('Intel'))&&(name!=='Done'||visible('Completed tasks'))).map(([label,n,color])=>
+ <Pressable accessibilityRole="button" onPress={()=>navigate(label==='News'?'Intel':'Tasks')} key={label} style={({pressed})=>[s.panel,{flex:1,padding:12,gap:2},pressed&&s.pressed]}><Feather name={{Pending:'clock',News:'globe',Done:'check-circle'}[label]} size={17} color={color}/><Text style={[s.number,{color}]}>{n}</Text><Text style={s.small}>{label}</Text></Pressable>)}</View>
  {visible('Intel')&&<><View style={s.row}><Title>Intelligence feed</Title><Pressable accessibilityRole="button" onPress={()=>navigate('Intel')}><Text style={s.action}>View all →</Text></Pressable></View>{articles(feed.slice(0,preset.stories))}</>}</>}
- {tab==='Intel'&&<><View style={s.row}><Title>Intelligence feed</Title><Button icon="refresh-cw" label={busy?'Working…':'Sync'} disabled={busy} onPress={sync}/></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>{categories.map(c=><Pressable key={c} onPress={()=>setFilter(c)} accessibilityRole="button" accessibilityState={{selected:filter===c}} style={[s.pill,filter===c&&{backgroundColor:'#17465A',borderColor:C.blue}]}><Text style={{color:C.text}}>{c}</Text></Pressable>)}</ScrollView>{articles(feed.filter(a=>filter==='All'||a.category===filter))}</>}{tab==='Tasks'&&<><Text style={s.hero}>Tasks</Text>{visible('AI task drafts')&&<Panel><Field label="Describe your task to HELIX" value={taskRequest} onChangeText={setTaskRequest} multiline placeholder="Remind me tomorrow at 9 AM to study signals…"/><Button secondary icon="edit" label="Draft task with AI" onPress={makeDraft} disabled={busy||!taskRequest.trim()}/><Text style={s.small}>Review the draft below before saving. Manual entry works offline.</Text></Panel>}<Panel><Field label="Task" value={task} onChangeText={setTask} placeholder="What needs doing?"/><Field label="Remind me (optional, local time)" value={when} onChangeText={setWhen} placeholder="YYYY-MM-DD HH:mm"/><ScrollView horizontal contentContainerStyle={{gap:8}}>{preset.minutes.map(m=><Button key={m} secondary label={'+'+m+' min'} onPress={()=>setWhen(quickDate(m))}/>)}</ScrollView><Button icon="plus" label="Add task"  onPress={addTask} disabled={busy}/></Panel><Title>Pending</Title>{taskRows(tasks.filter(t=>!t.done))}{visible('Completed tasks')&&<><Title>Completed</Title>{taskRows(tasks.filter(t=>t.done))}</>}</>}{tab==='Chat'&&<><View style={s.row}><Title>Ask HELIX</Title><Pressable accessibilityRole="button" accessibilityLabel="Clear conversation" style={s.target} onPress={()=>Alert.alert('Clear chat?','Remove local messages?',[{text:'Cancel'},{text:'Clear',style:'destructive',onPress:()=>setMessages([])}])}><Feather name="trash-2" size={19} color={C.red}/></Pressable></View><Text style={s.small}>Model: {model}. Chat sends your message and recent conversation to OpenRouter. Do not share passwords, API keys or confidential information.
-Chat does not execute reminders or fetch live news automatically.</Text>{messages.map((m,i)=><View key={i} style={[s.panel,{maxWidth:'94%',alignSelf:m.role==='user'?'flex-end':'flex-start'},m.role==='user'&&{backgroundColor:'#15394B'}]}><Text style={s.eyebrow}>{m.role==='user'?'YOU':'HELIX'}</Text><Text selectable style={s.body}>{m.content}</Text></View>)}</>}{tab==='Settings'&&<><Text style={s.hero}>Settings</Text><Panel><Title>App updates</Title><Text style={s.eyebrow}>v{appConfig.expo.version} · Presets {preset.revision}</Text><Text accessibilityLiveRegion="polite" style={[s.body,{color:release?C.green:C.muted}]}>{updateStatus}</Text><Button icon="refresh-cw" label={progress!==null?(progress===100?'Verifying…':progress+'% downloaded'):checking?'Checking…':'Check for updates'} disabled={checking} onPress={checkUpdate}/>{offer&&<Button label="Apply presets now" disabled={busy||checking} onPress={()=>saveDisplay(hidden,offer)}/>}
+ {tab==='Intel'&&<><View style={s.row}><Title>Intelligence feed</Title><Button icon="refresh-cw" label={busy?'Working…':'Sync'} disabled={busy} onPress={sync}/></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>{categories.map(c=><Pressable key={c} onPress={()=>setFilter(c)} accessibilityRole="button" accessibilityState={{selected:filter===c}} style={[s.pill,filter===c&&{backgroundColor:'#CDDFFF',borderColor:C.blue}]}><Text style={{color:C.text}}>{c}</Text></Pressable>)}</ScrollView>{articles(feed.filter(a=>filter==='All'||a.category===filter))}</>}{tab==='Tasks'&&<><Text style={s.hero}>Tasks</Text>{visible('AI task drafts')&&<Panel><Field label="Describe your task to HELIX" value={taskRequest} onChangeText={setTaskRequest} multiline placeholder="Remind me tomorrow at 9 AM to study signals…"/><Button secondary icon="edit" label="Draft task with AI" onPress={makeDraft} disabled={busy||!taskRequest.trim()}/><Text style={s.small}>Review the draft below before saving. Manual entry works offline.</Text></Panel>}<Panel><Field label="Task" value={task} onChangeText={setTask} placeholder="What needs doing?"/><Field label="Remind me (optional, local time)" value={when} onChangeText={setWhen} placeholder="YYYY-MM-DD HH:mm"/><ScrollView horizontal contentContainerStyle={{gap:8}}>{preset.minutes.map(m=><Button key={m} secondary label={'+'+m+' min'} onPress={()=>setWhen(quickDate(m))}/>)}</ScrollView><Button icon="plus" label="Add task"  onPress={addTask} disabled={busy}/></Panel><Title>Pending</Title>{taskRows(tasks.filter(t=>!t.done))}{visible('Completed tasks')&&<><Title>Completed</Title>{taskRows(tasks.filter(t=>t.done))}</>}</>}{tab==='Chat'&&<><View style={s.row}><Title>Ask HELIX</Title><Pressable accessibilityRole="button" accessibilityLabel="Clear conversation" style={s.target} onPress={()=>Alert.alert('Clear chat?','Remove local messages?',[{text:'Cancel'},{text:'Clear',style:'destructive',onPress:()=>setMessages([])}])}><Feather name="trash-2" size={19} color={C.red}/></Pressable></View><Text style={s.small}>Model: {model}. Chat sends your message and recent conversation to OpenRouter. Do not share passwords, API keys or confidential information.
+Chat does not execute reminders or fetch live news automatically.</Text>{messages.map((m,i)=><View key={i} style={[s.panel,{maxWidth:'94%',alignSelf:m.role==='user'?'flex-end':'flex-start'},m.role==='user'&&{backgroundColor:'#DCEAFF'}]}><Text style={s.eyebrow}>{m.role==='user'?'YOU':'HELIX'}</Text><Text selectable style={s.body}>{m.content}</Text></View>)}</>}{tab==='Settings'&&<><Text style={s.hero}>Settings</Text><Panel><Title>App updates</Title><Text style={s.eyebrow}>v{appConfig.expo.version} · Presets {preset.revision}</Text><Text accessibilityLiveRegion="polite" style={[s.body,{color:release?C.green:C.muted}]}>{updateStatus}</Text><Button icon="refresh-cw" label={progress!==null?(progress===100?'Verifying…':progress+'% downloaded'):checking?'Checking…':'Check for updates'} disabled={checking} onPress={checkUpdate}/>{offer&&<Button label="Apply presets now" disabled={busy||checking} onPress={()=>saveDisplay(hidden,offer)}/>}
 {progress!==null&&<View style={{height:6,borderRadius:3,backgroundColor:C.border}}><View style={{height:6,borderRadius:3,width:progress+'%',backgroundColor:C.blue}}/></View>}
 {release&&release.apk&&progress===null&&<Button icon="download" disabled={checking||busy} label={'Update to v'+release.version+' · '+((release.delta||release.apk).size/1000000).toFixed(1)+' MB'} onPress={openUpdate}/>}
 {release&&!release.apk&&<Text style={s.small}>No verified download is available.</Text>}
@@ -162,47 +186,52 @@ Chat does not execute reminders or fetch live news automatically.</Text>{message
 <Field label={key?'Replacement key (leave blank to keep current key)':'API key'} value={draftKey} onChangeText={setDraftKey} secureTextEntry autoComplete="off" importantForAutofill="no" autoCorrect={false}/>
 <Button label="Save" disabled={busy||(!key&&!draftKey.trim())} onPress={saveKey}/>
 <Button secondary label="Cancel" disabled={busy} onPress={closeEditor}/>
-<Button secondary label="Get API key ↗" onPress={()=>Linking.openURL('https://openrouter.ai/keys')}/><Button secondary label="Discover free models" disabled={busy} onPress={()=>run(async()=>{setModels(await listFreeModels());setStatus('Free models loaded.');})}/><Text style={s.small}>Selected: {model}</Text><ScrollView style={{maxHeight:180}} nestedScrollEnabled>{models.map(m=><Pressable key={m} onPress={()=>setModel(m)} style={{padding:10,backgroundColor:m===model?'#17465A':'transparent'}}><Text style={s.body}>{m}</Text></Pressable>)}</ScrollView><Button secondary label="Test connection (uses one AI request)" disabled={busy} onPress={()=>run(async()=>{await chat(draftKey.trim()||key,model,[{role:'user',content:'Reply OK.'}]);setStatus('OpenRouter request succeeded.');})}/>
+<Button secondary label="Get API key ↗" onPress={()=>Linking.openURL('https://openrouter.ai/keys')}/><Button secondary label="Discover free models" disabled={busy} onPress={()=>run(async()=>{setModels(await listFreeModels());setStatus('Free models loaded.');})}/><Text style={s.small}>Selected: {model}</Text><ScrollView style={{maxHeight:180}} nestedScrollEnabled>{models.map(m=><Pressable key={m} onPress={()=>setModel(m)} style={{padding:10,backgroundColor:m===model?'#CDDFFF':'transparent'}}><Text style={s.body}>{m}</Text></Pressable>)}</ScrollView><Button secondary label="Test connection (uses one AI request)" disabled={busy} onPress={()=>run(async()=>{await chat(draftKey.trim()||key,model,[{role:'user',content:'Reply OK.'}]);setStatus('OpenRouter request succeeded.');})}/>
 </>}</Panel>
 <Panel><Title>Firebase</Title>
 {editor!=='firebase'?actions(false,!!session):<>
-<Text style={s.small}>Enter the connection details. Your password is used once to sign in.</Text>
+<Text style={s.small}>News only · Tasks and chat history stay out of Firebase.</Text>
+<Text style={s.small}>Use your project’s web app settings and an Email/Password account. HELIX checks your private feed before saving. Your password is never saved.</Text>
 {[['Project ID',project,setProject],['Web API key',fbKey,setFbKey],['Email',email,setEmail],['Password',password,setPassword]].map(([label,value,set])=>
 <Field key={label} label={label} value={value} onChangeText={set} secureTextEntry autoComplete="off" importantForAutofill="no" autoCorrect={false}/>)}
-<Button label="Sign in and save" disabled={busy||!email.trim()||!password||!project.trim()||!fbKey.trim()} onPress={login}/>
+<Button label="Verify and connect" disabled={busy||!email.trim()||!password||!project.trim()||!fbKey.trim()} onPress={login}/>
 <Button secondary label="Cancel" disabled={busy} onPress={closeEditor}/>
 </>}</Panel></>}</>}</ScrollView>
  {status?<View style={s.feedback}><Text accessibilityLiveRegion="polite" style={[s.small,{flex:1,color:C.text}]}>{status}</Text>
  <Pressable accessibilityLabel="Dismiss message" accessibilityRole="button" style={s.target} onPress={()=>setStatus('')}><Feather name="x" size={19} color={C.muted}/></Pressable></View>:null}
  {ready&&tab==='Chat'&&<View style={s.composer}>
- <TextInput accessibilityLabel="Message" placeholder="Ask a question…" placeholderTextColor="#849AB4" value={prompt} onChangeText={setPrompt} multiline
+ <TextInput accessibilityLabel="Message" placeholder="Ask a question…" placeholderTextColor="#667590" value={prompt} onChangeText={setPrompt} multiline
  style={[s.input,{flex:1,maxHeight:120}]} onFocus={()=>requestAnimationFrame(()=>scroll.current?.scrollToEnd({animated:false}))}/>
  <Pressable accessibilityLabel={busy?'Thinking':'Send message'} accessibilityRole="button" disabled={busy||!prompt.trim()} onPress={send}
  style={[s.target,{borderRadius:16,backgroundColor:C.blue,opacity:!prompt.trim()&&!busy ? .45 : 1}]}><Feather name={busy?'clock':'arrow-up'} size={24} color={C.bg}/></Pressable></View>}
- <View style={s.nav}>{Object.keys(icons).map(t=>visible(t)&&<Pressable key={t} accessibilityLabel={t} accessibilityRole="tab" accessibilityState={{selected:tab===t}} onPress={()=>navigate(t)} style={s.navItem}>
- <View style={[s.navIcon,tab===t&&{backgroundColor:'#19445A'}]}><Feather name={icons[t]} size={20} color={tab===t?C.blue:C.muted}/></View>
- <Text adjustsFontSizeToFit numberOfLines={1} style={{color:tab===t?C.blue:C.muted,fontWeight:tab===t?'700':'500',fontSize:12}}>{t}</Text></Pressable>)}</View></SafeAreaView>}
+ <View style={s.nav}><Flow/>{Object.keys(icons).map(t=>visible(t)&&<Pressable key={t} accessibilityLabel={t} accessibilityRole="tab" accessibilityState={{selected:tab===t}} onPress={()=>navigate(t)} style={s.navItem}>
+ <View style={[s.navIcon,tab===t&&{backgroundColor:'rgba(255,255,255,0.24)'}]}><Feather name={icons[t]} size={20} color={tab===t?'#FFFFFF':'#E2EFFF'}/></View>
+ <Text adjustsFontSizeToFit numberOfLines={1} style={{color:tab===t?'#FFFFFF':'#E2EFFF',fontWeight:tab===t?'700':'500',fontSize:12}}>{t}</Text></Pressable>)}</View></SafeAreaView>}
 const s=StyleSheet.create({
+ flow:{...StyleSheet.absoluteFillObject,width:'100%',height:'100%'},
+ mark:{width:36,height:36,borderRadius:13,overflow:'hidden',alignItems:'center',justifyContent:'center'},
+ dial:{width:96,height:96,alignItems:'center',justifyContent:'center'},
+ percent:{fontSize:22,maxWidth:68,color:C.text,fontWeight:'800'},
  safe:{flex:1,backgroundColor:C.bg,paddingTop:DeviceBar.currentHeight||28},
- header:{paddingHorizontal:20,paddingVertical:12,borderBottomWidth:1,borderColor:C.border,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
+ header:{paddingHorizontal:20,paddingVertical:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
  brand:{fontSize:21,letterSpacing:4,fontWeight:'800',color:C.blue},
- mode:{flexDirection:'row',alignItems:'center',gap:7},small:{fontSize:14,color:C.muted,lineHeight:20},
+ mode:{backgroundColor:C.panel,borderRadius:22,paddingHorizontal:12,paddingVertical:6,flexDirection:'row',alignItems:'center',gap:7},small:{fontSize:14,color:C.muted,lineHeight:20},
  label:{fontWeight:'600',fontSize:14,color:C.text,lineHeight:20},
  eyebrow:{fontSize:12,letterSpacing:1,color:C.blue,fontWeight:'700'},
- hero:{fontSize:29,fontWeight:'800',color:C.text},focusTitle:{fontSize:23,fontWeight:'700',color:C.text},
+ hero:{fontSize:33,fontWeight:'800',color:C.text},focusTitle:{fontSize:23,fontWeight:'700',color:C.text},
  heading:{fontSize:19,fontWeight:'700',flexShrink:1,color:C.text},body:{fontSize:16,color:C.text,lineHeight:24},
- content:{padding:18,gap:15,paddingBottom:36},panel:{backgroundColor:C.panel,borderColor:C.border,borderWidth:1,borderRadius:18,padding:16,gap:12},
+ content:{padding:18,gap:15,paddingBottom:36},panel:{backgroundColor:C.panel,borderColor:C.border,borderWidth:1,borderRadius:25,padding:16,gap:12,boxShadow:'0 6px 18px rgba(44,64,129,0.08)'},
  stats:{flexDirection:'row',gap:9},number:{fontSize:25,fontWeight:'700',fontVariant:['tabular-nums']},
  row:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:10},
  pill:{backgroundColor:C.panel,borderWidth:1,borderColor:C.border,borderRadius:24,paddingHorizontal:16,minHeight:48,justifyContent:'center'},
- button:{backgroundColor:C.blue,borderRadius:13,minHeight:48,paddingVertical:12,paddingHorizontal:14,flexDirection:'row',gap:8,alignItems:'center',justifyContent:'center'},
- pressed:{opacity:.72},secondary:{backgroundColor:'#102638',borderWidth:1,borderColor:'#2B5268'},
- buttonText:{fontWeight:'700',color:'#071723',fontSize:15,textAlign:'center',flexShrink:1},
- input:{borderWidth:1,borderColor:'#374E67',borderRadius:12,padding:13,color:C.text,backgroundColor:C.bg,fontSize:16,minHeight:50},
+ button:{backgroundColor:C.blue,borderRadius:18,overflow:'hidden',minHeight:49,paddingVertical:12,paddingHorizontal:14,flexDirection:'row',gap:8,alignItems:'center',justifyContent:'center'},
+ pressed:{opacity:.72},secondary:{backgroundColor:'#F4F8FF',borderWidth:1,borderColor:'#B6CCEE'},
+ buttonText:{fontWeight:'700',color:'#FFFFFF',fontSize:15,textAlign:'center',flexShrink:1},
+ input:{borderWidth:1,borderColor:'#BDCEE8',borderRadius:12,padding:13,color:C.text,backgroundColor:C.bg,fontSize:16,minHeight:50},
  image:{height:168,width:'100%',borderRadius:12,backgroundColor:C.border},action:{color:C.blue,fontSize:15,fontWeight:'700',paddingVertical:14},
  target:{width:48,height:48,alignItems:'center',justifyContent:'center'},
- feedback:{flexDirection:'row',alignItems:'center',paddingLeft:18,backgroundColor:'#1A354A',borderTopWidth:1,borderColor:C.border},
+ feedback:{flexDirection:'row',alignItems:'center',paddingLeft:18,backgroundColor:'#F4F7FF',borderTopWidth:1,borderColor:C.border},
  composer:{flexDirection:'row',gap:9,paddingHorizontal:14,paddingVertical:10,alignItems:'flex-end',backgroundColor:C.panel},
- nav:{flexDirection:'row',borderTopWidth:1,borderColor:C.border,backgroundColor:C.panel,paddingTop:7,paddingBottom:14},
+ nav:{overflow:'hidden',borderRadius:30,marginHorizontal:12,marginBottom:12,flexDirection:'row',padding:7,backgroundColor:C.blue},
  navItem:{flex:1,alignItems:'center',gap:3,minHeight:54},navIcon:{borderRadius:18,width:52,height:32,alignItems:'center',justifyContent:'center'}
 });

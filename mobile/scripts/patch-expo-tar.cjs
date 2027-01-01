@@ -32,3 +32,13 @@ else {
   fs.writeFileSync(target, source.replace(original, patched));
   console.log('Expo tar v8 compatibility applied.');
 }
+
+// Metro 0.83 passes a filename for ordinary images. image-size 2 needs bytes.
+const assets = path.join(path.dirname(require.resolve('metro/package.json')), 'src/Assets.js');
+const metro = fs.readFileSync(assets, 'utf8');
+const oldInput = '(0, _imageSize.default)(isImageInput)';
+const bytesInput = "(0, _imageSize.default)(typeof isImageInput === 'string' ? _fs.default.readFileSync(isImageInput) : isImageInput)";
+if (!metro.includes(bytesInput)) {
+  if (metro.split(oldInput).length !== 2) throw Error('Review Metro image-size compatibility');
+  fs.writeFileSync(assets, metro.replace(oldInput, bytesInput));
+}

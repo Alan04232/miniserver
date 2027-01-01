@@ -44,6 +44,7 @@ jobs:
           npm audit --omit=dev --audit-level=high
           npx expo install --check
           npm test
+          node scripts/glass.cjs
       - name: Generate Android project
         working-directory: mobile
         run: npx expo prebuild --platform android --no-install

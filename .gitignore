@@ -13,3 +13,4 @@ coverage/
 /mobile/ios/
 /mobile/dist/
 *.p12
+/mobile/glass/
