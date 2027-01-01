@@ -10,8 +10,8 @@ class PlainText(HTMLParser):
     def handle_data(self, data): self.parts.append(data)
 def plain(value):
     parser=PlainText(); parser.feed(str(value or '')); return re.sub(r'\s+',' ',html.unescape(' '.join(parser.parts))).strip()
-FEED_HOSTS = {'www.nasa.gov','github.blog','export.arxiv.org','rss.arxiv.org'}
-IMAGE_DOMAINS = ('nasa.gov','github.blog','arxiv.org','githubusercontent.com')
+FEED_HOSTS = {'www.nasa.gov','github.blog','blog.github.com','export.arxiv.org','rss.arxiv.org'}
+IMAGE_DOMAINS = ('nasa.gov','github.blog','blog.github.com','arxiv.org','githubusercontent.com')
 MAX_FEED = 2 * 1024 * 1024
 
 def public_host(value):

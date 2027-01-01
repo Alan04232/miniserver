@@ -42,7 +42,7 @@ jobs:
       - name: Check public RSS availability
         continue-on-error: true
         run: |
-          for source in https://www.nasa.gov/feed/ https://github.blog/feed/ https://rss.arxiv.org/rss/cs.AI; do
+          for source in https://www.nasa.gov/feed/ https://blog.github.com/feed/ https://rss.arxiv.org/rss/cs.AI https://rss.arxiv.org/rss/cs.RO https://rss.arxiv.org/rss/cs.AR; do
             echo "$source"
             if curl --max-time 10 --max-filesize 2097152 -A "HELIX/0.9 (Android RSS reader; +https://github.com/Alan04232/miniserver)" -fsS "$source" -o /tmp/story.xml; then
               java -cp /tmp/helix-policy com.alan.helix.security.FeedTest /tmp/story.xml || echo "Feed unavailable"

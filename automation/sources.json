@@ -1,6 +1,6 @@
 [
   {"name":"NASA","category":"Space","url":"https://www.nasa.gov/feed/"},
-  {"name":"GitHub Blog","category":"Software","url":"https://github.blog/feed/"},
+  {"name":"GitHub Blog","category":"Software","url":"https://blog.github.com/feed/"},
   {"name":"arXiv AI","category":"AI Research","url":"https://rss.arxiv.org/rss/cs.AI"},
   {"name":"arXiv Robotics","category":"Robotics","url":"https://rss.arxiv.org/rss/cs.RO"},
   {"name":"arXiv Hardware","category":"Embedded & FPGA","url":"https://rss.arxiv.org/rss/cs.AR"}

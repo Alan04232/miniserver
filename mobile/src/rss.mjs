@@ -1,7 +1,7 @@
 import {normalizeArticle,linkHost,mergeFeed} from './core.mjs';
 export const sources=[
  ['NASA','Space','https://www.nasa.gov/feed/','nasa.gov'],
- ['GitHub Blog','Software','https://github.blog/feed/','github.blog'],
+ ['GitHub Blog','Software','https://blog.github.com/feed/','blog.github.com'],
  ['arXiv AI','AI Research','https://rss.arxiv.org/rss/cs.AI','arxiv.org'],
  ['arXiv Robotics','Robotics','https://rss.arxiv.org/rss/cs.RO','arxiv.org'],
  ['arXiv Hardware','Embedded & FPGA','https://rss.arxiv.org/rss/cs.AR','arxiv.org']

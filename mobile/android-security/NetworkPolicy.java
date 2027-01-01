@@ -18,7 +18,7 @@ public final class NetworkPolicy {
   public static URI feed(String value){
     switch(value){
       case "https://www.nasa.gov/feed/":
-      case "https://github.blog/feed/":
+      case "https://blog.github.com/feed/":
       case "https://rss.arxiv.org/rss/cs.AI":
       case "https://rss.arxiv.org/rss/cs.RO":
       case "https://rss.arxiv.org/rss/cs.AR":return https(value);
@@ -42,7 +42,7 @@ public final class NetworkPolicy {
   private static boolean under(String host, String domain) {return host.equals(domain) || host.endsWith("."+domain);}
   public static URI image(String value) {
     URI uri=https(value);String h=uri.getHost().toLowerCase(Locale.ROOT);
-    if (!(under(h,"nasa.gov") || under(h,"github.blog") || under(h,"arxiv.org") || under(h,"githubusercontent.com"))) throw new IllegalArgumentException("Image host is not approved.");
+    if (!(under(h,"nasa.gov") || under(h,"github.blog") || under(h,"blog.github.com") || under(h,"arxiv.org") || under(h,"githubusercontent.com"))) throw new IllegalArgumentException("Image host is not approved.");
     return uri;
   }
 
