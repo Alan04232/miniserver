@@ -1,4 +1,4 @@
-name: Publish signed HELIX v0.6.0
+name: Publish signed HELIX v0.7.0
 on:
   push:
     branches: [main]
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           github-token: ${{ github.token }}
-          run-id: 53187534840
+          run-id: 53189026470
           name: HELIX-Android-arm64
           path: candidate
       - name: Verify updater release
@@ -26,23 +26,28 @@ jobs:
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           "$signer" verify --verbose --print-certs HELIX-arm64.apk | tee certs
           awk '/certificate SHA-256 digest:/ {print $NF}' certs > SIGNING-CERT-SHA256.txt
-          test "$(cat SIGNING-CERT-SHA256.txt)" = 8352daff338f1a06985fdfc41a0e78b6302dabb2af2bb8948b494c80d104e81d
+          test "$(cat SIGNING-CERT-SHA256.txt)" = 9352daff338f1a06985fdfc41a0e78b6302dabb2af2bb8948b494c80d104e81d
           analyzer=$(find "$ANDROID_HOME/cmdline-tools" -name apkanalyzer | sort -V | tail -n 1)
           "$analyzer" manifest print HELIX-arm64.apk > manifest.xml
           python3 scripts/verify_android.py --manifest manifest.xml
           test "$("$analyzer" manifest application-id HELIX-arm64.apk)" = com.alan.helix
-          test "$("$analyzer" manifest version-name HELIX-arm64.apk)" = 0.6.0
-          test "$("$analyzer" manifest version-code HELIX-arm64.apk)" = 8
+          test "$("$analyzer" manifest version-name HELIX-arm64.apk)" = 0.7.0
+          test "$("$analyzer" manifest version-code HELIX-arm64.apk)" = 9
           sha256sum HELIX-arm64.apk > SHA256SUMS.txt
       - name: Publish Android download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           bash scripts/release-delta.sh .
+          test -s HELIX-from-0.6.0.delta
+          gh release download v0.5.0 --pattern HELIX-arm64.apk --dir previous
+          echo '4b19afd909697d0ba52a3882d8fea03d4854cbd57098269bb81ab52c489ff24b  previous/HELIX-arm64.apk' | sha256sum --check
+          python3 scripts/apk_delta.py previous/HELIX-arm64.apk HELIX-arm64.apk HELIX-from-0.5.0.delta
+          sha256sum HELIX-from-0.5.0.delta >> SHA256SUMS.txt
           shopt -s nullglob
-          gh release create v0.6.0 HELIX-arm64.apk HELIX-from-*.delta SHA256SUMS.txt SIGNING-CERT-SHA256.txt --target 16dc0398537d24e92203d4adc67670681b8a1d7c --title "HELIX v0.6.0 for Android" --notes 'Light glass dashboard, task completion ring and verified Firebase news connection. Tasks and chats stay out of Firebase. From v0.5.0, use Settings → App updates → Check for updates and confirm Update in Android. For older versions open HELIX-arm64.apk over your existing installation. Keep the current app installed. Physical phone testing pending.
+          gh release create v0.7.0 HELIX-arm64.apk HELIX-from-*.delta SHA256SUMS.txt SIGNING-CERT-SHA256.txt --target f9bf3d383a03c2cf425929bc60c8a50ad0ce92db --title "HELIX v0.7.0 for Android" --notes 'Dark mode, separate conversations and reminders from chat or news. Try /remind in 30 min Review notes and confirm your draft in Tasks. Use Settings → App updates on v0.5.0 or v0.6.0 to download a smaller patch and confirm Update in Android. Earlier builds can open HELIX-arm64.apk over the installed app. No uninstall needed. Physical phone testing pending.
 
           <!-- HELIX-PRESETS-1 {"revision":1,"minutes":[10,25,60],"stories":2} -->' --latest
-          gh release view v0.6.0 --json url,assets,isDraft,isPrerelease
-          gh release download v0.6.0 --pattern HELIX-arm64.apk --dir check
+          gh release view v0.7.0 --json url,assets,isDraft,isPrerelease
+          gh release download v0.7.0 --pattern HELIX-arm64.apk --dir check
           cmp HELIX-arm64.apk check/HELIX-arm64.apk
