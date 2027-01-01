@@ -24,7 +24,28 @@ public class HelixNetworkModule extends ReactContextBaseJavaModule {
   private final ExecutorService pool = Executors.newFixedThreadPool(2);
   public HelixNetworkModule(ReactApplicationContext context) {super(context);}
   @Override public String getName() {return "HelixNetwork";}
-  @Override public void invalidate() {pool.shutdownNow();super.invalidate();}
+  private final ExecutorService feeds = Executors.newFixedThreadPool(2);
+  @ReactMethod public void rss(String url,Promise promise){
+    feeds.execute(()->{
+      HttpsURLConnection c=null;
+      try{
+        long start=System.nanoTime();
+        c=open(NetworkPolicy.feed(url),"GET");
+        c.setRequestProperty("Accept","application/rss+xml, application/xml, text/xml");
+        c.setRequestProperty("User-Agent","HELIX/0.9 (Android RSS reader; +https://github.com/Alan04232/miniserver)");
+        if(c.getResponseCode()!=200)throw new IllegalStateException();
+        com.facebook.react.bridge.WritableArray rows=Arguments.createArray();
+        for(java.util.Map<String,String> entry:FeedReader.parse(boundedRead(c,JSON_LIMIT,start))){
+          WritableMap row=Arguments.createMap();
+          for(java.util.Map.Entry<String,String> e:entry.entrySet())row.putString(e.getKey(),e.getValue());
+          rows.pushMap(row);
+        }
+        promise.resolve(rows);
+      }catch(Exception e){promise.reject("RSS","Feed unavailable");}
+      finally{if(c!=null)c.disconnect();}
+    });
+  }
+  @Override public void invalidate() {feeds.shutdownNow();pool.shutdownNow();super.invalidate();}
   private HttpsURLConnection open(URI uri, String method) throws Exception {
     HttpsURLConnection c = (HttpsURLConnection)uri.toURL().openConnection();
     c.setInstanceFollowRedirects(false);c.setUseCaches(false);c.setRequestProperty("Cookie", "");c.setConnectTimeout(10000);c.setReadTimeout(15000);c.setRequestMethod(method);

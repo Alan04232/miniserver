@@ -1,3 +1,4 @@
+import {readFeeds,sources} from './src/rss.mjs';
 import {threadOf,conversations,context,reminder} from './src/threads.mjs';
 import rings from './glass/rings';
 import {connectNews,newsDefaults} from './src/connect.mjs';
@@ -9,13 +10,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import {StatusBar} from 'expo-status-bar';
-import {DEFAULT_MODEL,parseLocalDate,upcoming,mergeFeed,validLink,linkHost,approvedImage} from './src/core.mjs';
+import {DEFAULT_MODEL,parseLocalDate,focusTask,mergeFeed,validLink,linkHost,approvedImage} from './src/core.mjs';
 import appConfig from './app.json';
 import {compareVersions,defaults,preferences,quickDate} from './src/updates.mjs';
 import {fetchLatestRelease,listFreeModels,chat,signIn,refreshToken,fetchNews,draftTask,loadApprovedImage} from './src/api';
 Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowBanner:true,shouldShowList:true,shouldPlaySound:true,shouldSetBadge:false})});
 const C={bg:'#080E1B',panel:'rgba(16,28,48,0.91)',border:'#2A405F',text:'#F2F7FF',muted:'#A9BDD8',blue:'#72DEFF',green:'#58E9C1',amber:'#FFC776',red:'#FF98AE'};
-const Flow=()=> <Image pointerEvents="none" source={require('./glass/flow.png')} resizeMode="stretch" style={s.flow}/>;
+const Flow=()=> <Image pointerEvents="none" source={require('./glass/flow.png')} resizeMode="stretch" style={s.fill}/>;
 function Completion({tasks}){
  const done=tasks.filter(t=>t.done).length;
  const percent=tasks.length?Math.round(100*done/tasks.length):0;
@@ -52,7 +53,7 @@ const Panel=({children})=><View style={s.panel}>{children}</View>;
 const Title=({children})=><Text style={s.heading}>{children}</Text>;
 async function notifyAt(title,date){if(Platform.OS==='android')await Notifications.setNotificationChannelAsync('reminders',{name:'Reminders',importance:Notifications.AndroidImportance.HIGH});let p=await Notifications.getPermissionsAsync();if(!p.granted)p=await Notifications.requestPermissionsAsync();if(!p.granted)return null;return Notifications.scheduleNotificationAsync({content:{title:'HELIX reminder',body:title,sound:true},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date,...(Platform.OS==='android'?{channelId:'reminders'}:{})}});}
 const firebase=newsDefaults(process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,process.env.EXPO_PUBLIC_FIREBASE_API_KEY);
-export default function App(){const [tab,setTab]=useState('Home'),[ready,setReady]=useState(false),[tasks,setTasks]=useState([]),[feed,setFeed]=useState([]),[messages,setMessages]=useState([]),[model,setModel]=useState(DEFAULT_MODEL),[models,setModels]=useState([DEFAULT_MODEL]),[key,setKey]=useState(''),[project,setProject]=useState(''),[fbKey,setFbKey]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[session,setSession]=useState(null),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[task,setTask]=useState(''),[taskRequest,setTaskRequest]=useState(''),[when,setWhen]=useState(''),[prompt,setPrompt]=useState(''),[filter,setFilter]=useState('All'),[release,setRelease]=useState(null),[updateStatus,setUpdateStatus]=useState('Not checked'),[checking,setChecking]=useState(false);
+export default function App(){const [tab,setTab]=useState('Home'),[ready,setReady]=useState(false),[tasks,setTasks]=useState([]),[privateFeed,setFeed]=useState([]),[messages,setMessages]=useState([]),[model,setModel]=useState(DEFAULT_MODEL),[models,setModels]=useState([DEFAULT_MODEL]),[key,setKey]=useState(''),[project,setProject]=useState(''),[fbKey,setFbKey]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[session,setSession]=useState(null),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[task,setTask]=useState(''),[taskRequest,setTaskRequest]=useState(''),[when,setWhen]=useState(''),[prompt,setPrompt]=useState(''),[filter,setFilter]=useState('All'),[release,setRelease]=useState(null),[updateStatus,setUpdateStatus]=useState('Not checked'),[checking,setChecking]=useState(false);
 const [editor,setEditor]=useState(''),[draftKey,setDraftKey]=useState(''),[restoreFailed,setRestoreFailed]=useState(false);
 const [typing,setTyping]=useState(false),[sending,setSending]=useState(false),[chatError,setChatError]=useState(''),[manual,setManual]=useState(false);
 const inFlight=useRef(false);
@@ -78,11 +79,47 @@ useEffect(()=>{(async()=>{try{
  setTasks(d.tasks);setFeed(mergeFeed([],d.feed));setMessages(d.messages);setModel(d.model||DEFAULT_MODEL);
  setKey(restored.key);setSession(restored.session);setReady(true);
  }catch{setRestoreFailed(true);}})();},[]);
-useEffect(()=>{if(ready)AsyncStorage.setItem('helix.v1',JSON.stringify(workspace({tasks,feed,messages,model,cacheId:session?.cacheId}))).catch(()=>setStatus('Local save failed.'));},[ready,tasks,feed,messages,model,session]);
+useEffect(()=>{if(ready)AsyncStorage.setItem('helix.v1',JSON.stringify(workspace({tasks,feed:privateFeed,messages,model,cacheId:session?.cacheId}))).catch(()=>setStatus('Local save failed.'));},[ready,tasks,privateFeed,messages,model,session]);
 const run=async(fn)=>{if(busy)return;setBusy(true);setStatus('');try{await fn();}catch(e){setStatus(e.message);}finally{setBusy(false);}};
 const optional=['Intel','Chat','AI task drafts','Completed tasks'];
 const [hidden,setHidden]=useState([]),[preset,setPreset]=useState(defaults),[offer,setOffer]=useState(null);
 const visible=name=>!hidden.includes(name);
+const [publicFeed,setPublic]=useState([]),[refreshing,setRefreshing]=useState(false),[newsInfo,setNewsInfo]=useState('');
+const [now,setNow]=useState(Date.now());
+const fetching=useRef(false),lastFetch=useRef(0);
+const feed=session?privateFeed:publicFeed;
+const usePublic=ready&&!session&&visible('Intel');
+const refreshPublic=async(force=false)=>{
+ if(fetching.current||!usePublic)return;
+ fetching.current=true;
+ try{
+   if(!lastFetch.current){
+     try{
+       const saved=JSON.parse(await AsyncStorage.getItem('helix.rss')||'null');
+       if(Array.isArray(saved?.items)&&saved.items.length){
+         setPublic(mergeFeed([],saved.items));lastFetch.current=Number(saved.time)||0;
+         setNewsInfo('Saved on this phone');
+       }
+     }catch{}
+   }
+   const age=Date.now()-lastFetch.current;
+   if(!force&&age>=0&&age<3600000)return;
+   setRefreshing(true);setNewsInfo('');
+   const {results,count}=await readFeeds(url=>NativeModules.HelixNetwork.rss(url),rows=>setPublic(old=>mergeFeed(old,rows).slice(0,80)));
+   if(!count){setNewsInfo('Could not reach the feeds. Check your connection and retry.');return;}
+   lastFetch.current=Date.now();
+   setNewsInfo(count+' of '+sources.length+' sources updated');
+   await AsyncStorage.setItem('helix.rss',JSON.stringify({time:lastFetch.current,items:results}));
+ }catch{setNewsInfo('Could not save the news cache.');}
+ finally{fetching.current=false;setRefreshing(false);}
+};
+useEffect(()=>{
+ const timer=setInterval(()=>setNow(Date.now()),60000);
+ if(usePublic)refreshPublic();
+ const sub=AppState.addEventListener('change',state=>{if(state==='active'){setNow(Date.now());if(usePublic)refreshPublic();}});
+ return ()=>{clearInterval(timer);sub.remove();};
+},[usePublic]);
+
 const saveDisplay=(nextHidden,nextPreset)=>run(async()=>{
  await AsyncStorage.setItem('helix.display',JSON.stringify({hidden:nextHidden,preset:nextPreset}));
  setHidden(nextHidden);setPreset(nextPreset);
@@ -180,20 +217,21 @@ const send=async()=>{
 };
 const scroll=useRef(null);
 const navigate=t=>{Keyboard.dismiss();closeEditor();setHistory(false);setStatus('');if(t!==tab)setFeedLimit(12);setTab(t);if(t===tab)scroll.current?.scrollTo({y:0,animated:true});};
-const next=React.useMemo(()=>upcoming(tasks)[0],[tasks,tab]);
+const {task:next,label:focusLabel}=React.useMemo(()=>focusTask(tasks,now),[tasks,now,tab]);
 const categories=React.useMemo(()=>['All',...new Set(feed.map(a=>a.category))],[feed]);
 const [feedLimit,setFeedLimit]=useState(12);
+const [taskLimit,setTaskLimit]=useState(16);
 const filtered=tab==='Intel'?feed.filter(a=>filter==='All'||a.category===filter):[];
-const openNews=()=>{navigate('Settings');setEditor('firebase');};
-const articles=(items)=>items.length?items.map(a=><Panel key={a.id}>{a.image?<SafeNewsImage key={a.image} url={a.image}/>:null}<Text style={s.eyebrow}>{a.category.toUpperCase()} · {a.source}</Text><Title>{a.title}</Title><Text style={s.small}>{a.summaryType}</Text><Text style={s.body}>{a.summary||'No summary available.'}</Text>{a.published?<Text style={s.small}>{a.published}</Text>:null}<Button secondary icon="bell" disabled={busy} label="Remind me to read" onPress={()=>draftReminder('Read '+a.title)}/><Button secondary icon="external-link" label="Read article"  onPress={()=>openArticle(a.url)}/></Panel>):<Panel><Title>{items.length===0&&feed.length?'No matching stories':'No articles yet'}</Title><Text style={s.small}>{feed.length?'Choose another category.':session?'Sync your feed after the news workflow runs.':'Connect Firebase to sync your news.'}</Text>{!session&&<Button secondary label="Connect news" onPress={openNews}/>}</Panel>;
-const taskRows=(items)=>items.length?items.map(t=><View key={t.id} style={[s.panel,s.row,{padding:10,gap:4}]}>
+
+const articles=(items)=>items.length?items.map(a=><Panel key={a.id}>{a.image?<SafeNewsImage key={a.image} url={a.image}/>:null}<Text style={s.eyebrow}>{a.category.toUpperCase()} · {a.source}</Text><Title>{a.title}</Title><Text style={s.small}>{a.summaryType}</Text><Text style={s.body}>{a.summary||'No summary available.'}</Text>{a.published?<Text style={s.small}>{Number.isFinite(Date.parse(a.published))?new Date(a.published).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):a.published}</Text>:null}<Button secondary icon="bell" disabled={busy} label="Remind me to read" onPress={()=>draftReminder('Read '+a.title)}/><Button secondary icon="external-link" label="Read article"  onPress={()=>openArticle(a.url)}/></Panel>):<Panel><Title>{feed.length?'No matching stories':!session&&refreshing?'Fetching headlines…':'No articles yet'}</Title><Text style={s.small}>{feed.length?'Choose another category.':session?'Sync your feed after the news workflow runs.':refreshing?'NASA · GitHub Blog · arXiv':newsInfo||'Read public news without an account.'}</Text>{!session&&!feed.length&&!refreshing&&<Button secondary icon="refresh-cw" label="Refresh news" onPress={()=>refreshPublic(true)}/>}</Panel>;
+const taskRows=(items)=>items.length?<>{items.slice(0,taskLimit).map(t=><View key={t.id} style={[s.panel,s.row,{padding:10,gap:4}]}>
  <Pressable accessibilityRole="checkbox" accessibilityState={{checked:t.done,disabled:t.done}} disabled={t.done}
  accessibilityLabel={'Complete '+t.title} onPress={()=>complete(t)} style={s.target}>
  <Feather name={t.done?'check-circle':'circle'} size={23} color={t.done?C.green:C.blue}/></Pressable>
  <View style={{flex:1,gap:4}}><Text style={[s.body,t.done&&{textDecorationLine:'line-through',color:C.muted}]}>{t.title}</Text>
  <Text style={[s.small,!t.done&&t.due&&new Date(t.due)<new Date()&&{color:C.amber}]}>{dueText(t.due)}{t.notif?' · Reminder set':''}</Text></View>
  <Pressable accessibilityRole="button" accessibilityLabel={'Delete '+t.title} style={s.target} onPress={()=>Alert.alert('Delete task?',t.title,[{text:'Cancel'},{text:'Delete',style:'destructive',onPress:()=>remove(t)}])}>
- <Feather name="trash-2" size={19} color={C.red}/></Pressable></View>):<Text style={s.small}>No tasks here yet.</Text>;
+ <Feather name="trash-2" size={19} color={C.red}/></Pressable></View>)}{items.length>taskLimit&&<Button secondary label="Show more tasks" onPress={()=>setTaskLimit(n=>n+16)}/>}</>:<Text style={s.small}>No tasks here yet.</Text>;
 // Keep selectable messages stable while the composer changes.
 const chatRows=React.useMemo(()=>tab==='Chat'&&!history?
  current.slice(-limit).map((m,i)=><View key={current.length-Math.min(limit,current.length)+i} style={[s.panel,{maxWidth:'94%',alignSelf:m.role==='user'?'flex-end':'flex-start'},m.role==='user'&&{backgroundColor:'#183655'}]}>
@@ -204,7 +242,7 @@ return <SafeAreaView style={s.safe}><StatusBar style="light" backgroundColor="tr
  <Image pointerEvents="none" style={s.flow} resizeMode="stretch" source={require('./glass/sky.png')}/>
  {!typing&&<View style={s.header}><View style={{flexDirection:'row',gap:9,alignItems:'center'}}><View style={s.mark}><Flow/><Feather name="layers" color="white" size={20}/></View><Text style={s.brand}>HELIX</Text></View><View style={s.mode}>
  <View style={{width:7,height:7,borderRadius:4,backgroundColor:session?C.green:C.muted}}/>
- <Text style={[s.small,{color:session?C.green:C.muted}]}>{session?'Cloud linked':'Local mode'}</Text></View></View>}
+ <Text style={[s.small,{color:session?C.green:C.muted}]}>{session?'Private feed':'On device'}</Text></View></View>}
  {ready&&tab==='Chat'&&<View style={[s.row,{paddingHorizontal:16}]}>
    <Pressable accessibilityRole="button" disabled={sending} onPress={()=>setHistory(!history)} style={{flex:1,flexDirection:'row',gap:8,alignItems:'center',minHeight:48}}>
     <Feather name={history?'chevron-left':'menu'} color={C.blue} size={20}/>
@@ -222,9 +260,9 @@ return <SafeAreaView style={s.safe}><StatusBar style="light" backgroundColor="tr
  <View style={[s.panel,{padding:18,gap:18}]}>
  <View style={s.row}>
    <View style={{flex:1,gap:7}}>
-    <View style={{flexDirection:'row',gap:7,alignItems:'center'}}><Feather name="clock" color={C.blue} size={16}/><Text style={s.eyebrow}>UP NEXT</Text></View>
-    <Text numberOfLines={3} style={s.focusTitle}>{next?.title||'No upcoming reminders'}</Text>
-    {next&&<Text style={[s.small,{color:C.green}]}>{dueText(next.due)}</Text>}
+    <View style={{flexDirection:'row',gap:7,alignItems:'center'}}><Feather name="clock" color={C.blue} size={16}/><Text style={s.eyebrow}>{focusLabel}</Text></View>
+    <Text numberOfLines={3} style={s.focusTitle}>{next?.title||'No pending tasks'}</Text>
+    {next&&<Text style={[s.small,{color:focusLabel==='OVERDUE'?C.amber:C.green}]}>{dueText(next.due)}</Text>}
    </View>
    {visible('Completed tasks')&&<Completion tasks={tasks}/>}
  </View>
@@ -232,7 +270,8 @@ return <SafeAreaView style={s.safe}><StatusBar style="light" backgroundColor="tr
  <View style={s.stats}>{[['Pending',tasks.filter(t=>!t.done).length,C.blue],['News',feed.length,C.text],['Done',tasks.filter(t=>t.done).length,C.green]].filter(([name])=>(name!=='News'||visible('Intel'))&&(name!=='Done'||visible('Completed tasks'))).map(([label,n,color])=>
  <Pressable accessibilityRole="button" onPress={()=>navigate(label==='News'?'Intel':'Tasks')} key={label} style={({pressed})=>[s.panel,{flex:1,padding:12,gap:2},pressed&&s.pressed]}><Feather name={{Pending:'clock',News:'globe',Done:'check-circle'}[label]} size={17} color={color}/><Text style={[s.number,{color}]}>{n}</Text><Text style={s.small}>{label}</Text></Pressable>)}</View>
  {visible('Intel')&&<><View style={s.row}><Title>Intelligence feed</Title><Pressable accessibilityRole="button" onPress={()=>navigate('Intel')}><Text style={s.action}>View all →</Text></Pressable></View>{articles(feed.slice(0,preset.stories))}</>}</>}
- {tab==='Intel'&&<><View style={s.row}><Title>Intelligence feed</Title>{session&&<Button icon="refresh-cw" label="Sync" disabled={busy} onPress={sync}/>}</View>{categories.length>1&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>{categories.map(c=><Pressable key={c} onPress={()=>{setFilter(c);setFeedLimit(12);scroll.current?.scrollTo({y:0,animated:false});}} accessibilityRole="button" accessibilityState={{selected:filter===c}} style={[s.pill,filter===c&&{backgroundColor:'#194263',borderColor:C.blue}]}><Text style={{color:C.text}}>{c}</Text></Pressable>)}</ScrollView>}{articles(filtered.slice(0,feedLimit))}{filtered.length>feedLimit&&<Button secondary label="Show more stories" onPress={()=>setFeedLimit(n=>n+12)}/>}</>}{tab==='Tasks'&&<><Text style={s.hero}>Tasks</Text>{visible('AI task drafts')&&<Panel><Field label="Describe your task to HELIX" value={taskRequest} onChangeText={setTaskRequest} multiline placeholder="Remind me tomorrow at 9 AM to study signals…"/><Button secondary icon="edit" label="Draft task with AI" onPress={makeDraft} disabled={busy||!taskRequest.trim()}/><Text style={s.small}>Review the draft below before saving. Manual entry works offline.</Text></Panel>}<Panel><Field label="Task" value={task} onChangeText={setTask} placeholder="What needs doing?"/><Field label="Remind me (optional, local time)" value={when} onChangeText={setWhen} placeholder="YYYY-MM-DD HH:mm"/><ScrollView horizontal contentContainerStyle={{gap:8}}>{preset.minutes.map(m=><Button key={m} secondary label={'+'+m+' min'} onPress={()=>setWhen(quickDate(m))}/>)}</ScrollView><Button icon="plus" label="Add task"  onPress={addTask} disabled={busy}/></Panel><Title>Pending</Title>{taskRows(tasks.filter(t=>!t.done))}{visible('Completed tasks')&&<><Title>Completed</Title>{taskRows(tasks.filter(t=>t.done))}</>}</>}{tab==='Chat'&&(history?<>{threads.length===0&&<Text style={s.small}>Your conversations will appear here.</Text>}
+ {tab==='Intel'&&<><View style={s.row}><Title>Intelligence feed</Title>{session?<Button icon="refresh-cw" label="Sync" disabled={busy} onPress={sync}/>:<Button secondary icon="refresh-cw" label={refreshing?'Loading…':'Refresh'} disabled={refreshing} onPress={()=>refreshPublic(true)}/>}</View>
+ {!session&&feed.length>0&&<Text accessibilityLiveRegion="polite" style={s.small}>{refreshing?'Updating feeds…':newsInfo}</Text>}{categories.length>1&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>{categories.map(c=><Pressable key={c} onPress={()=>{setFilter(c);setFeedLimit(12);scroll.current?.scrollTo({y:0,animated:false});}} accessibilityRole="button" accessibilityState={{selected:filter===c}} style={[s.pill,filter===c&&{backgroundColor:'#194263',borderColor:C.blue}]}><Text style={{color:C.text}}>{c}</Text></Pressable>)}</ScrollView>}{articles(filtered.slice(0,feedLimit))}{filtered.length>feedLimit&&<Button secondary label="Show more stories" onPress={()=>setFeedLimit(n=>n+12)}/>}</>}{tab==='Tasks'&&<><Text style={s.hero}>Tasks</Text>{visible('AI task drafts')&&<Panel><Field label="Describe your task to HELIX" value={taskRequest} onChangeText={setTaskRequest} multiline placeholder="Remind me tomorrow at 9 AM to study signals…"/><Button secondary icon="edit" label="Draft task with AI" onPress={makeDraft} disabled={busy||!taskRequest.trim()}/><Text style={s.small}>Review the draft below before saving. Manual entry works offline.</Text></Panel>}<Panel><Field label="Task" value={task} onChangeText={setTask} placeholder="What needs doing?"/><Field label="Remind me (optional, local time)" value={when} onChangeText={setWhen} placeholder="YYYY-MM-DD HH:mm"/><ScrollView horizontal contentContainerStyle={{gap:8}}>{preset.minutes.map(m=><Button key={m} secondary label={'+'+m+' min'} onPress={()=>setWhen(quickDate(m))}/>)}</ScrollView><Button icon="plus" label="Add task"  onPress={addTask} disabled={busy}/></Panel><Title>Pending</Title>{taskRows(tasks.filter(t=>!t.done))}{visible('Completed tasks')&&<><Title>Completed</Title>{taskRows(tasks.filter(t=>t.done))}</>}</>}{tab==='Chat'&&(history?<>{threads.length===0&&<Text style={s.small}>Your conversations will appear here.</Text>}
  {threads.map(t=><Pressable key={t.id} accessibilityRole="button" onPress={()=>changeChat(t.id)} style={[s.panel,s.row]}>
  <Feather name="message-square" size={18} color={C.blue}/><Text numberOfLines={2} style={[s.body,{flex:1}]}>{t.title}</Text>
  {t.id===active&&<Feather name="check" color={C.green} size={18}/>}</Pressable>)}</>:<>
@@ -261,6 +300,7 @@ return <SafeAreaView style={s.safe}><StatusBar style="light" backgroundColor="tr
 <Button secondary label="Get API key ↗" onPress={()=>Linking.openURL('https://openrouter.ai/keys')}/><Button secondary label="Discover free models" disabled={busy} onPress={()=>run(async()=>{setModels(await listFreeModels());setStatus('Free models loaded.');})}/><Text style={s.small}>Selected: {model}</Text><ScrollView style={{maxHeight:180}} nestedScrollEnabled>{models.map(m=><Pressable key={m} onPress={()=>setModel(m)} style={{padding:10,backgroundColor:m===model?'#194263':'transparent'}}><Text style={s.body}>{m}</Text></Pressable>)}</ScrollView><Button secondary label="Test connection (uses one AI request)" disabled={busy} onPress={()=>run(async()=>{await chat(draftKey.trim()||key,model,[{role:'user',content:'Reply OK.'}]);setStatus('OpenRouter request succeeded.');})}/>
 </>}</Panel>
 <View onLayout={()=>{if(editor==='firebase')scroll.current?.scrollToEnd({animated:false});}}><Panel><Title>Firebase</Title>
+{!session&&<Text style={s.small}>Optional private feed. Public news works without an account.</Text>}
 {editor!=='firebase'?actions(false,!!session):<>
 <Text style={s.small}>News only · Tasks and chat history stay out of Firebase.</Text>
 <Text style={s.small}>{builtIn?'Sign in to your private feed. Your password is never saved.':'Enter your Firebase project and email sign-in. Your password is never saved.'}</Text>
@@ -277,10 +317,11 @@ return <SafeAreaView style={s.safe}><StatusBar style="light" backgroundColor="tr
  style={[s.input,{flex:1,maxHeight:120}]} onFocus={()=>requestAnimationFrame(()=>scroll.current?.scrollToEnd({animated:false}))}/>
  <Pressable accessibilityLabel={sending?'Thinking':'Send message'} accessibilityRole="button" disabled={sending||!prompt.trim()} onPress={send}
  style={[s.target,{borderRadius:16,backgroundColor:C.blue,opacity:!prompt.trim()&&!sending ? .45 : 1}]}><Feather name={sending?'clock':'arrow-up'} size={24} color={C.bg}/></Pressable></View>}
- {!typing&&<View style={s.nav}><Flow/>{Object.keys(icons).map(t=>visible(t)&&<Pressable key={t} accessibilityLabel={t} accessibilityRole="tab" accessibilityState={{selected:tab===t}} onPress={()=>navigate(t)} style={s.navItem}>
- <View style={[s.navIcon,tab===t&&{backgroundColor:'rgba(255,255,255,0.24)'}]}><Feather name={icons[t]} size={20} color={tab===t?'#FFFFFF':'#E2EFFF'}/></View>
- <Text adjustsFontSizeToFit numberOfLines={1} style={{color:tab===t?'#FFFFFF':'#E2EFFF',fontWeight:tab===t?'700':'500',fontSize:12}}>{t}</Text></Pressable>)}</View>}</SafeAreaView>}
+ {!typing&&<View style={s.nav}>{Object.keys(icons).map(t=>visible(t)&&<Pressable key={t} accessibilityLabel={t} accessibilityRole="tab" accessibilityState={{selected:tab===t}} onPress={()=>navigate(t)} style={s.navItem}>
+ <View style={[s.navIcon,tab===t&&{backgroundColor:'#204C72'}]}><Feather name={icons[t]} size={20} color={tab===t?C.blue:C.muted}/></View>
+ <Text adjustsFontSizeToFit numberOfLines={1} style={{color:tab===t?C.blue:C.muted,fontWeight:tab===t?'700':'500',fontSize:12,lineHeight:17}}>{t}</Text></Pressable>)}</View>}</SafeAreaView>}
 const s=StyleSheet.create({
+ fill:{...StyleSheet.absoluteFillObject,width:undefined,height:undefined},
  flow:{...StyleSheet.absoluteFillObject,width:'100%',height:'100%'},
  mark:{width:36,height:36,borderRadius:13,overflow:'hidden',alignItems:'center',justifyContent:'center'},
  dial:{width:96,height:96,alignItems:'center',justifyContent:'center'},
@@ -305,6 +346,6 @@ const s=StyleSheet.create({
  target:{width:48,height:48,alignItems:'center',justifyContent:'center'},
  feedback:{flexDirection:'row',alignItems:'center',paddingLeft:18,backgroundColor:'#172940',borderTopWidth:1,borderColor:C.border},
  composer:{flexDirection:'row',gap:9,paddingHorizontal:14,paddingVertical:10,alignItems:'flex-end',backgroundColor:C.panel},
- nav:{overflow:'hidden',borderRadius:30,marginHorizontal:12,marginBottom:12,flexDirection:'row',padding:7,backgroundColor:C.blue},
- navItem:{flex:1,alignItems:'center',gap:3,minHeight:54},navIcon:{borderRadius:18,width:52,height:32,alignItems:'center',justifyContent:'center'}
+ nav:{borderRadius:26,marginHorizontal:10,marginBottom:8,flexDirection:'row',padding:5,backgroundColor:'#101F36',borderWidth:1,borderColor:'#314867'},
+ navItem:{flex:1,alignItems:'center',justifyContent:'center',gap:2,paddingVertical:4,minHeight:56},navIcon:{borderRadius:16,width:'80%',maxWidth:56,height:30,alignItems:'center',justifyContent:'center'}
 });

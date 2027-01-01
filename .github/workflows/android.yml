@@ -37,6 +37,17 @@ jobs:
           mkdir -p /tmp/helix-policy
           javac -d /tmp/helix-policy mobile/android-security/NetworkPolicy.java mobile/android-security/NetworkPolicyTest.java
           java -cp /tmp/helix-policy com.alan.helix.security.NetworkPolicyTest
+          javac -d /tmp/helix-policy mobile/android-security/Feed{Reader,Test}.java
+          java -cp /tmp/helix-policy com.alan.helix.security.FeedTest
+      - name: Check public RSS availability
+        continue-on-error: true
+        run: |
+          for source in https://www.nasa.gov/feed/ https://github.blog/feed/ https://rss.arxiv.org/rss/cs.AI; do
+            echo "$source"
+            if curl --max-time 10 --max-filesize 2097152 -A "HELIX/0.9 (Android RSS reader; +https://github.com/Alan04232/miniserver)" -fsS "$source" -o /tmp/story.xml; then
+              java -cp /tmp/helix-policy com.alan.helix.security.FeedTest /tmp/story.xml || echo "Feed unavailable"
+            fi
+          done
       - name: Install Expo dependencies and validate versions
         working-directory: mobile
         run: |

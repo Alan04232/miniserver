@@ -15,6 +15,16 @@ public final class NetworkPolicy {
       return uri;
     } catch (Exception e) { throw new IllegalArgumentException("Unapproved network destination."); }
   }
+  public static URI feed(String value){
+    switch(value){
+      case "https://www.nasa.gov/feed/":
+      case "https://github.blog/feed/":
+      case "https://rss.arxiv.org/rss/cs.AI":
+      case "https://rss.arxiv.org/rss/cs.RO":
+      case "https://rss.arxiv.org/rss/cs.AR":return https(value);
+      default:throw new IllegalArgumentException("Unknown feed");
+    }
+  }
   public static URI api(String value, String method, boolean bearer) {
     URI uri = https(value); String host = uri.getHost().toLowerCase(Locale.ROOT); String path = uri.getRawPath();
     String query = uri.getRawQuery();

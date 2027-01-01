@@ -3,6 +3,7 @@
 An independent, single-user Android assistant. No Cloudflare, autonomous agent runtime, paid VPS or OpenAI subscription needed. Download the [signed Android update](https://github.com/Alan04232/miniserver/releases/latest/download/HELIX-arm64.apk) from GitHub Releases. See [SECURITY.md](SECURITY.md) for the threat model and outstanding tests.
 
 ## Working in source
+- Public RSS is the default when Intel is enabled and Firebase is disconnected. The phone contacts NASA, GitHub Blog and arXiv directly on launch or resume when the cache is older than an hour, or on manual refresh. Publishers see the network request including your IP. No account or hosted database is needed. Excerpts are source text. Firebase uses a separate cache and replaces this feed when connected.
 - Dark glass dashboard with a task completion dial, news feed with source URL and optional image, tasks and date-based local notifications.
 - Separate local chat threads. Open the menu in Chat to switch, or use + for a new conversation. The app sends at most 12 messages from the active thread to OpenRouter on each AI request.
 - Type `/remind in 30 min Review notes` to prepare a task offline. Review it and tap Add task. News and chat messages can also become drafts.

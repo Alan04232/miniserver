@@ -23,3 +23,10 @@ export function parseTaskDraft(raw){
   if(data.due!==null&&!parseLocalDate(data.due))throw Error('AI returned an invalid date.');
   return {title:data.title.trim(),due:data.due||''};
 }
+
+export function focusTask(tasks,now){
+ const open=tasks.filter(t=>!t.done);
+ const dated=open.filter(t=>t.due&&Number.isFinite(Date.parse(t.due))).sort((a,b)=>Date.parse(a.due)-Date.parse(b.due));
+ const task=dated[0]||open[0];
+ return {task,label:!task?'TODAY':!dated.length?'PENDING':Date.parse(task.due)<now?'OVERDUE':'UP NEXT'};
+}

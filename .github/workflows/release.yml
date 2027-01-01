@@ -44,6 +44,8 @@ jobs:
           mkdir -p /tmp/helix-policy
           javac -d /tmp/helix-policy mobile/android-security/NetworkPolicy.java mobile/android-security/NetworkPolicyTest.java
           java -cp /tmp/helix-policy com.alan.helix.security.NetworkPolicyTest
+          javac -d /tmp/helix-policy mobile/android-security/Feed{Reader,Test}.java
+          java -cp /tmp/helix-policy com.alan.helix.security.FeedTest
       - name: Install Expo dependencies and validate versions
         working-directory: mobile
         run: |

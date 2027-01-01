@@ -20,6 +20,9 @@ public class NetworkPolicyTest {
   denied(()->NetworkPolicy.api("https://api.github.com/repos/Alan04232/miniserver/releases/latest","GET",true));
   denied(()->NetworkPolicy.api("https://api.github.com/repos/Alan04232/miniserver/releases/latest?x=1","GET",false));
   denied(()->NetworkPolicy.api("https://api.github.com/repos/Alan04232/miniserver/releases/latest","POST",false));
-  System.out.println("18 Android network policy checks passed");
+  NetworkPolicy.feed("https://www.nasa.gov/feed/");
+  denied(()->NetworkPolicy.feed("https://www.nasa.gov/feed/?extra=1"));
+  denied(()->NetworkPolicy.api("https://www.nasa.gov/feed/","GET",true));
+  System.out.println("21 Android network policy checks passed");
  }
 }
