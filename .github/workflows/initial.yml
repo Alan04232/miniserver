@@ -1,4 +1,4 @@
-name: Publish signed HELIX v0.8.0
+name: Publish signed HELIX v0.9.0
 on:
   push:
     branches: [main]
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           github-token: ${{ github.token }}
-          run-id: 53190664254
+          run-id: 53193583048
           name: HELIX-Android-arm64
           path: candidate
       - name: Verify updater release
@@ -31,15 +31,15 @@ jobs:
           "$analyzer" manifest print HELIX-arm64.apk > manifest.xml
           python3 scripts/verify_android.py --manifest manifest.xml
           test "$("$analyzer" manifest application-id HELIX-arm64.apk)" = com.alan.helix
-          test "$("$analyzer" manifest version-name HELIX-arm64.apk)" = 0.8.0
-          test "$("$analyzer" manifest version-code HELIX-arm64.apk)" = 10
+          test "$("$analyzer" manifest version-name HELIX-arm64.apk)" = 0.9.0
+          test "$("$analyzer" manifest version-code HELIX-arm64.apk)" = 11
           sha256sum HELIX-arm64.apk > SHA256SUMS.txt
       - name: Publish Android download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           bash scripts/release-delta.sh .
-          test -s HELIX-from-0.7.0.delta
+          test -s HELIX-from-0.8.0.delta
           gh release download v0.5.0 --pattern HELIX-arm64.apk --dir previous
           echo '4b19afd909697d0ba52a3882d8fea03d4854cbd57098269bb81ab52c489ff24b  previous/HELIX-arm64.apk' | sha256sum --check
           python3 scripts/apk_delta.py previous/HELIX-arm64.apk HELIX-arm64.apk HELIX-from-0.5.0.delta
@@ -48,10 +48,14 @@ jobs:
           echo '38629bdd0bf8b1e1cf77189602ff72b2fc72a87f3eb4a0d5bb06d3175b36f79c  previous6/HELIX-arm64.apk' | sha256sum --check
           python3 scripts/apk_delta.py previous6/HELIX-arm64.apk HELIX-arm64.apk HELIX-from-0.6.0.delta
           sha256sum HELIX-from-0.6.0.delta >> SHA256SUMS.txt
+          gh release download v0.7.0 --pattern HELIX-arm64.apk --dir previous7
+          echo 'a427d22bb6213a1924ad15e6d367c3737631cf4de53f11ea319734fd48d2dc86  previous7/HELIX-arm64.apk' | sha256sum --check
+          python3 scripts/apk_delta.py previous7/HELIX-arm64.apk HELIX-arm64.apk HELIX-from-0.7.0.delta
+          sha256sum HELIX-from-0.7.0.delta >> SHA256SUMS.txt
           shopt -s nullglob
-          gh release create v0.8.0 HELIX-arm64.apk HELIX-from-*.delta SHA256SUMS.txt SIGNING-CERT-SHA256.txt --target bf4d30d779d864ef4db26f71cb02b3778cd5d35e --title "HELIX v0.8.0 for Android" --notes 'Keyboard overlap adjustments, smoother chat typing and independent news and settings controls while waiting for replies. Firebase setup is manual in this build. Private news requires sign-in. Use Settings → App updates from v0.5.0, v0.6.0 or v0.7.0, then confirm Update in Android. Keep HELIX installed. Physical phone testing pending.
+          gh release create v0.9.0 HELIX-arm64.apk HELIX-from-*.delta SHA256SUMS.txt SIGNING-CERT-SHA256.txt --target fc7c10a16bd414badf316e8503e9499b1a0ecfbd --title "HELIX v0.9.0 for Android" --notes 'Public RSS now loads on your phone without an account. When Intel is enabled and Firebase is disconnected, HELIX contacts NASA, GitHub Blog and arXiv directly and caches articles locally. Publishers see your network requests. Firebase remains optional. Updated navigation and buttons. Home shows overdue and undated tasks. Open Settings → App updates on v0.5.0 through v0.8.0, then confirm Update in Android. Keep HELIX installed. Physical phone testing pending.
 
           <!-- HELIX-PRESETS-1 {"revision":1,"minutes":[10,25,60],"stories":2} -->' --latest
-          gh release view v0.8.0 --json url,assets,isDraft,isPrerelease
-          gh release download v0.8.0 --pattern HELIX-arm64.apk --dir check
+          gh release view v0.9.0 --json url,assets,isDraft,isPrerelease
+          gh release download v0.9.0 --pattern HELIX-arm64.apk --dir check
           cmp HELIX-arm64.apk check/HELIX-arm64.apk
