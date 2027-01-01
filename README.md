@@ -3,7 +3,10 @@
 An independent, single-user Android assistant. No Cloudflare, autonomous agent runtime, paid VPS or OpenAI subscription needed. Download the [signed Android update](https://github.com/Alan04232/miniserver/releases/latest/download/HELIX-arm64.apk) from GitHub Releases. See [SECURITY.md](SECURITY.md) for the threat model and outstanding tests.
 
 ## Working in source
-- Light glass dashboard with a task completion dial, news feed with source URL and optional image, tasks and date-based local notifications.
+- Dark glass dashboard with a task completion dial, news feed with source URL and optional image, tasks and date-based local notifications.
+- Separate local chat threads. Open the menu in Chat to switch, or use + for a new conversation. The app sends at most 12 messages from the active thread to OpenRouter on each AI request.
+- Type `/remind in 30 min Review notes` to prepare a task offline. Review it and tap Add task. News and chat messages can also become drafts.
+- Standalone Android implementation inspired by OpenBot workflows. No OpenBot server, desktop agent, or direct shell access is required.
 - Local persistence for tasks, chats, and cached articles; OpenRouter key and Firebase refresh credentials in Expo SecureStore.
 - Free-only OpenRouter model discovery, chat, connection test and natural-language task drafts that require review before saving.
 - Firebase email/password login and authenticated news download, plus private Firestore rules.
