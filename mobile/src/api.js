@@ -2,7 +2,7 @@ import appConfig from "../app.json";
 import {updateFiles,LATEST_RELEASE_API,parseRelease,presetFromNotes} from './updates.mjs';
 import {NativeModules} from 'react-native';
 import {isFreeModel,firestoreValue,normalizeArticle,parseTaskDraft} from './core.mjs';
-async function json(url,options={}){
+export async function json(url,options={}){
   const transport=NativeModules.HelixNetwork;
   if(!transport)throw Error('Native secure transport is unavailable. Install the HELIX Android APK, not Expo Go.');
   const headers=options.headers||{};

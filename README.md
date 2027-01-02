@@ -3,14 +3,14 @@
 An independent, single-user Android assistant. No Cloudflare, autonomous agent runtime, paid VPS or OpenAI subscription needed. Download the [signed Android update](https://github.com/Alan04232/miniserver/releases/latest/download/HELIX-arm64.apk) from GitHub Releases. See [SECURITY.md](SECURITY.md) for the threat model and outstanding tests.
 
 ## Working in source
-- Public RSS is the default when Intel is enabled and Firebase is disconnected. The phone contacts NASA, GitHub Blog and arXiv directly on launch or resume when the cache is older than an hour, or on manual refresh. Publishers see the network request including your IP. No account or hosted database is needed. Excerpts are source text. Firebase uses a separate cache and replaces this feed when connected.
+- Public RSS is the default when Intel is enabled and Supabase is disconnected. The phone contacts NASA, GitHub Blog and arXiv directly on launch or resume when the cache is older than an hour, or on manual refresh. Publishers see the network request including your IP. No account or hosted database is needed. Excerpts are source text. Supabase uses a separate cache and replaces this feed when connected.
 - Dark glass dashboard with a task completion dial, news feed with source URL and optional image, tasks and date-based local notifications.
 - Separate local chat threads. Open the menu in Chat to switch, or use + for a new conversation. The app sends at most 12 messages from the active thread to OpenRouter on each AI request.
 - Type `/remind in 30 min Review notes` to prepare a task offline. Review it and tap Add task. News and chat messages can also become drafts.
 - Standalone Android implementation inspired by OpenBot workflows. No OpenBot server, desktop agent, or direct shell access is required.
-- Local persistence for tasks, chats, and cached articles; OpenRouter key and Firebase refresh credentials in Expo SecureStore.
+- Local persistence for tasks, chats, and cached articles; OpenRouter key and Supabase refresh credentials in Expo SecureStore.
 - Free-only OpenRouter model discovery, chat, connection test and natural-language task drafts that require review before saving.
-- Firebase email/password login and authenticated news download, plus private Firestore rules.
+- Supabase email/password login and private news sync with row-level security.
 - Python RSS collector with URL deduplication, optional batched AI summaries and source-excerpt fallback. GitHub Actions workflow is opt-in and runs twice daily.
 
 ## Start on your Windows/Android development machine
@@ -32,7 +32,10 @@ In Settings, choose OpenRouter > Set up. Enter your own key, optionally discover
 ## Build the test APK on GitHub
 Open Actions > Build HELIX Android APK > Run workflow (main). The standard Linux runner checks network policies and dependencies, generates an ARM64 standalone release-mode APK with development signing, verifies the manifest and signature, and uploads `HELIX-Android-arm64` for 14 days. Download the artifact after a successful run and extract `HELIX-arm64.apk`. No Expo account or Firebase credentials are needed for the build. This is a test build, not a Play Store release.
 
-## Firebase (Spark, no billing upgrade)
+## Connect private news in v0.10.0
+Open Settings → Supabase → Set up. In [Authentication → Users](https://supabase.com/dashboard/project/ldgvcemolcadgeztjxbl/auth/users), the project owner can add an app user with a unique password and Auto Confirm User for their own verified address. Return to HELIX and connect with that user. The dashboard password and secret keys do not belong in HELIX. Tap Intel → Sync to merge RSS with your latest 50 private stories. Removing the connection clears the local session and private cache, and leaves the remote copy in place. No Firebase data is migrated. Projects built from forks should use their own Supabase URL, publishable key and migration.
+
+## Legacy Firebase collector (not used by the current Android app)
 1. Create a Firebase project. Enable Cloud Firestore and email/password Authentication. Create your personal user via Authentication > Users.
 2. In Firestore > Rules paste `firebase/firestore.rules` and publish. This allows only the owning authenticated user to read their news; client writes are blocked. Server Admin SDK uses IAM.
 3. Register a web app in Project Settings to obtain the Firebase web API key and project ID (REST integration does not require a native google-services.json). Set GitHub Actions secrets `FIREBASE_PROJECT_ID` and `FIREBASE_WEB_API_KEY` before building to make this the default project. These two client values are readable in the APK. Protect data with Authentication and Firestore rules. In Intel choose Connect news, enter email and password, then verify. Without build defaults the form also requests the project ID and web API key. Existing sessions keep their saved project. HELIX never saves your password.

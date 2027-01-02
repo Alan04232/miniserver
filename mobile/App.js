@@ -1,7 +1,7 @@
 import {readFeeds,sources} from './src/rss.mjs';
 import {threadOf,conversations,context,reminder} from './src/threads.mjs';
 import rings from './glass/rings';
-import {connectNews,newsDefaults} from './src/connect.mjs';
+import {authenticate,syncNews,dashboard} from './src/supabase.mjs';
 import {restore,workspace} from './src/privacy.mjs';
 import Feather from '@expo/vector-icons/Feather';
 import React,{useEffect,useState,useRef} from 'react';
@@ -13,7 +13,7 @@ import {StatusBar} from 'expo-status-bar';
 import {DEFAULT_MODEL,parseLocalDate,focusTask,mergeFeed,validLink,linkHost,approvedImage} from './src/core.mjs';
 import appConfig from './app.json';
 import {compareVersions,defaults,preferences,quickDate} from './src/updates.mjs';
-import {fetchLatestRelease,listFreeModels,chat,signIn,refreshToken,fetchNews,draftTask,loadApprovedImage} from './src/api';
+import {fetchLatestRelease,listFreeModels,chat,json,draftTask,loadApprovedImage} from './src/api';
 Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowBanner:true,shouldShowList:true,shouldPlaySound:true,shouldSetBadge:false})});
 const C={bg:'#080E1B',panel:'rgba(16,28,48,0.91)',border:'#2A405F',text:'#F2F7FF',muted:'#A9BDD8',blue:'#72DEFF',green:'#58E9C1',amber:'#FFC776',red:'#FF98AE'};
 const Flow=()=> <Image pointerEvents="none" source={require('./glass/flow.png')} resizeMode="stretch" style={s.fill}/>;
@@ -52,18 +52,16 @@ const openArticle=(url)=>{const host=linkHost(url);if(!host)return;Alert.alert('
 const Panel=({children})=><View style={s.panel}>{children}</View>;
 const Title=({children})=><Text style={s.heading}>{children}</Text>;
 async function notifyAt(title,date){if(Platform.OS==='android')await Notifications.setNotificationChannelAsync('reminders',{name:'Reminders',importance:Notifications.AndroidImportance.HIGH});let p=await Notifications.getPermissionsAsync();if(!p.granted)p=await Notifications.requestPermissionsAsync();if(!p.granted)return null;return Notifications.scheduleNotificationAsync({content:{title:'HELIX reminder',body:title,sound:true},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date,...(Platform.OS==='android'?{channelId:'reminders'}:{})}});}
-const firebase=newsDefaults(process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,process.env.EXPO_PUBLIC_FIREBASE_API_KEY);
-export default function App(){const [tab,setTab]=useState('Home'),[ready,setReady]=useState(false),[tasks,setTasks]=useState([]),[privateFeed,setFeed]=useState([]),[messages,setMessages]=useState([]),[model,setModel]=useState(DEFAULT_MODEL),[models,setModels]=useState([DEFAULT_MODEL]),[key,setKey]=useState(''),[project,setProject]=useState(''),[fbKey,setFbKey]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[session,setSession]=useState(null),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[task,setTask]=useState(''),[taskRequest,setTaskRequest]=useState(''),[when,setWhen]=useState(''),[prompt,setPrompt]=useState(''),[filter,setFilter]=useState('All'),[release,setRelease]=useState(null),[updateStatus,setUpdateStatus]=useState('Not checked'),[checking,setChecking]=useState(false);
+export default function App(){const [tab,setTab]=useState('Home'),[ready,setReady]=useState(false),[tasks,setTasks]=useState([]),[privateFeed,setFeed]=useState([]),[messages,setMessages]=useState([]),[model,setModel]=useState(DEFAULT_MODEL),[models,setModels]=useState([DEFAULT_MODEL]),[key,setKey]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[session,setSession]=useState(null),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[task,setTask]=useState(''),[taskRequest,setTaskRequest]=useState(''),[when,setWhen]=useState(''),[prompt,setPrompt]=useState(''),[filter,setFilter]=useState('All'),[release,setRelease]=useState(null),[updateStatus,setUpdateStatus]=useState('Not checked'),[checking,setChecking]=useState(false);
 const [editor,setEditor]=useState(''),[draftKey,setDraftKey]=useState(''),[restoreFailed,setRestoreFailed]=useState(false);
-const [typing,setTyping]=useState(false),[sending,setSending]=useState(false),[chatError,setChatError]=useState(''),[manual,setManual]=useState(false);
+const [typing,setTyping]=useState(false),[sending,setSending]=useState(false),[chatError,setChatError]=useState('');
 const inFlight=useRef(false);
 useEffect(()=>{
  const show=Keyboard.addListener('keyboardDidShow',()=>setTyping(true));
  const hide=Keyboard.addListener('keyboardDidHide',()=>setTyping(false));
  return ()=>{show.remove();hide.remove();};
 },[]);
-const builtIn=firebase&&!manual;
-const closeEditor=()=>{setManual(false);setEditor('');setDraftKey('');setProject('');setFbKey('');setEmail('');setPassword('');};
+const closeEditor=()=>{setEditor('');setDraftKey('');setEmail('');setPassword('');};
 useEffect(()=>{
  const sub=AppState.addEventListener('change',state=>{if(state!=='active')closeEditor();});
  return ()=>sub.remove();
@@ -87,7 +85,7 @@ const visible=name=>!hidden.includes(name);
 const [publicFeed,setPublic]=useState([]),[refreshing,setRefreshing]=useState(false),[newsInfo,setNewsInfo]=useState('');
 const [now,setNow]=useState(Date.now());
 const fetching=useRef(false),lastFetch=useRef(0);
-const feed=session?privateFeed:publicFeed;
+const feed=session&&privateFeed.length?privateFeed:publicFeed;
 const usePublic=ready&&!session&&visible('Intel');
 const refreshPublic=async(force=false)=>{
  if(fetching.current||!usePublic)return;
@@ -161,28 +159,39 @@ const saveKey=()=>run(async()=>{
  else if(!key)throw Error('Enter an API key.');
  closeEditor();setStatus('OpenRouter saved.');
 });
-const forget=(router)=>Alert.alert('Delete '+(router?'OpenRouter':'Firebase')+' connection?',
- router?'Remove the saved key from this phone?':'Remove the saved session and cached articles from this phone? Your Firebase account will remain active.',
+const forget=(router)=>Alert.alert('Delete '+(router?'OpenRouter':'Supabase')+' connection?',
+ router?'Remove the saved key from this phone?':'Remove the saved session and cached articles from this phone? Your Supabase account and cloud articles will remain.',
  [{text:'Cancel',style:'cancel'},{text:'Delete',style:'destructive',onPress:()=>run(async()=>{
    if(router){await SecureStore.deleteItemAsync('openrouter');setKey('');setModels([DEFAULT_MODEL]);setModel(DEFAULT_MODEL);}
-   else {await SecureStore.deleteItemAsync('firebase.session');setSession(null);setFeed([]);setFilter('All');}
+   else {await SecureStore.deleteItemAsync('supabase.session');setSession(null);setFeed([]);setFilter('All');}
    closeEditor();setStatus('Connection removed from this phone.');
  })}]);
 const actions=(router,saved)=><View style={s.row}>
- <Button secondary icon={saved?'edit-2':'plus'} label={saved?'Edit':'Set up'} disabled={busy} onPress={()=>{closeEditor();setStatus('');setEditor(router?'router':'firebase');}}/>
+ <Button secondary icon={saved?'edit-2':'plus'} label={saved?'Edit':'Set up'} disabled={busy} onPress={()=>{closeEditor();setStatus('');setEditor(router?'router':'supabase');}}/>
  {saved&&<Button secondary danger icon="trash-2" disabled={busy} label="Delete" onPress={()=>forget(router)}/>}
 </View>;
 const makeDraft=()=>run(async()=>{if(!taskRequest.trim())throw Error('Describe your task first.');const draft=await draftTask(key.trim(),model,taskRequest.trim());setTask(draft.title);setWhen(draft.due);setStatus('Draft ready. Review the title and date, then tap Add task.');});
 const addTask=()=>run(async()=>{const title=task.trim();if(!title)throw Error('Enter a task title.');const date=when.trim()?parseLocalDate(when):null;if(when.trim()&&(!date||date.getTime()<=Date.now()))throw Error('Use a future date: YYYY-MM-DD HH:mm.');let notif=null,warning='';if(date)try{notif=await notifyAt(title,date);if(!notif)warning=' Notification permission was not granted.';}catch(e){warning=' Reminder could not be scheduled: '+e.message;}setTasks(old=>[...old,{id:Date.now().toString(),title,due:date?.toISOString()||null,done:false,notif}]);setTask('');setWhen('');setTaskRequest('');setStatus('Task saved.'+warning);});
 const complete=async(t)=>{if(t.notif){try{await Notifications.cancelScheduledNotificationAsync(t.notif);}catch(e){setStatus('Could not cancel reminder: '+e.message);return;}}setTasks(old=>old.map(x=>x.id===t.id?{...x,done:true,notif:null}:x));};
 const remove=async(t)=>{if(t.notif)try{await Notifications.cancelScheduledNotificationAsync(t.notif);}catch(e){setStatus(e.message);return;}setTasks(old=>old.filter(x=>x.id!==t.id));};
-const login=()=>run(async()=>{
- const {connection,articles}=await connectNews({...(builtIn?firebase:{project,apiKey:fbKey}),email,password},signIn,fetchNews);
- await SecureStore.setItemAsync('firebase.session',JSON.stringify(connection));
- setFeed(mergeFeed([],articles));setFilter('All');setSession(connection);closeEditor();
- setStatus(articles.length?'Connected · '+articles.length+' articles loaded.':'Connected. Your private news feed is empty.');
-});
-const sync=()=>run(async()=>{if(!session)throw Error('Connect Firebase in Settings first.');const auth=await refreshToken(session.apiKey,session.refresh);const next={...session,refresh:auth.refresh_token||session.refresh};await SecureStore.setItemAsync('firebase.session',JSON.stringify(next));setSession(next);const news=await fetchNews(session.project,auth.id_token,session.uid);setFeed(old=>mergeFeed(old,news));setStatus('Synced '+news.length+' articles.');});
+const connect=async(previous)=>{
+ const auth=await authenticate(json,{email,password},previous);
+ // Persist a rotated refresh token before further network requests.
+ if(previous){
+   await SecureStore.setItemAsync('supabase.session',JSON.stringify(auth.session));
+   setSession(auth.session);
+ }
+ const fresh=previous?(await readFeeds(url=>NativeModules.HelixNetwork.rss(url),()=>{})).results:publicFeed;
+ const articles=await syncNews(json,auth.token,fresh);
+ if(!previous){
+   await SecureStore.setItemAsync('supabase.session',JSON.stringify(auth.session));
+   setSession(auth.session);closeEditor();Keyboard.dismiss();
+ }
+ setFeed(articles);setFilter('All');
+ setStatus('Supabase connected · '+articles.length+' stories. '+(fresh.length?'':'Tap Sync in Intel to retry live feeds.'));
+};
+const login=()=>run(()=>connect(null));
+const sync=()=>run(()=>connect(session));
 const [selected,setSelected]=useState(null),[history,setHistory]=useState(false),[limit,setLimit]=useState(16);
 const threads=React.useMemo(()=>conversations(messages),[messages]);
 const active=selected??threads[0]?.id??'original';
@@ -223,7 +232,7 @@ const [feedLimit,setFeedLimit]=useState(12);
 const [taskLimit,setTaskLimit]=useState(16);
 const filtered=tab==='Intel'?feed.filter(a=>filter==='All'||a.category===filter):[];
 
-const articles=(items)=>items.length?items.map(a=><Panel key={a.id}>{a.image?<SafeNewsImage key={a.image} url={a.image}/>:null}<Text style={s.eyebrow}>{a.category.toUpperCase()} · {a.source}</Text><Title>{a.title}</Title><Text style={s.small}>{a.summaryType}</Text><Text style={s.body}>{a.summary||'No summary available.'}</Text>{a.published?<Text style={s.small}>{Number.isFinite(Date.parse(a.published))?new Date(a.published).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):a.published}</Text>:null}<Button secondary icon="bell" disabled={busy} label="Remind me to read" onPress={()=>draftReminder('Read '+a.title)}/><Button secondary icon="external-link" label="Read article"  onPress={()=>openArticle(a.url)}/></Panel>):<Panel><Title>{feed.length?'No matching stories':!session&&refreshing?'Fetching headlines…':'No articles yet'}</Title><Text style={s.small}>{feed.length?'Choose another category.':session?'Sync your feed after the news workflow runs.':refreshing?'NASA · GitHub Blog · arXiv':newsInfo||'Read public news without an account.'}</Text>{!session&&!feed.length&&!refreshing&&<Button secondary icon="refresh-cw" label="Refresh news" onPress={()=>refreshPublic(true)}/>}</Panel>;
+const articles=(items)=>items.length?items.map(a=><Panel key={a.id}>{a.image?<SafeNewsImage key={a.image} url={a.image}/>:null}<Text style={s.eyebrow}>{a.category.toUpperCase()} · {a.source}</Text><Title>{a.title}</Title><Text style={s.small}>{a.summaryType}</Text><Text style={s.body}>{a.summary||'No summary available.'}</Text>{a.published?<Text style={s.small}>{Number.isFinite(Date.parse(a.published))?new Date(a.published).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):a.published}</Text>:null}<Button secondary icon="bell" disabled={busy} label="Remind me to read" onPress={()=>draftReminder('Read '+a.title)}/><Button secondary icon="external-link" label="Read article"  onPress={()=>openArticle(a.url)}/></Panel>):<Panel><Title>{feed.length?'No matching stories':!session&&refreshing?'Fetching headlines…':'No articles yet'}</Title><Text style={s.small}>{feed.length?'Choose another category.':session?'Open Intel and tap Sync to fetch stories.':refreshing?'NASA · GitHub Blog · arXiv':newsInfo||'Read public news without an account.'}</Text>{!session&&!feed.length&&!refreshing&&<Button secondary icon="refresh-cw" label="Refresh news" onPress={()=>refreshPublic(true)}/>}</Panel>;
 const taskRows=(items)=>items.length?<>{items.slice(0,taskLimit).map(t=><View key={t.id} style={[s.panel,s.row,{padding:10,gap:4}]}>
  <Pressable accessibilityRole="checkbox" accessibilityState={{checked:t.done,disabled:t.done}} disabled={t.done}
  accessibilityLabel={'Complete '+t.title} onPress={()=>complete(t)} style={s.target}>
@@ -299,15 +308,15 @@ return <SafeAreaView style={s.safe}><StatusBar style="light" backgroundColor="tr
 <Button secondary label="Cancel" disabled={busy} onPress={closeEditor}/>
 <Button secondary label="Get API key ↗" onPress={()=>Linking.openURL('https://openrouter.ai/keys')}/><Button secondary label="Discover free models" disabled={busy} onPress={()=>run(async()=>{setModels(await listFreeModels());setStatus('Free models loaded.');})}/><Text style={s.small}>Selected: {model}</Text><ScrollView style={{maxHeight:180}} nestedScrollEnabled>{models.map(m=><Pressable key={m} onPress={()=>setModel(m)} style={{padding:10,backgroundColor:m===model?'#194263':'transparent'}}><Text style={s.body}>{m}</Text></Pressable>)}</ScrollView><Button secondary label="Test connection (uses one AI request)" disabled={busy} onPress={()=>run(async()=>{await chat(draftKey.trim()||key,model,[{role:'user',content:'Reply OK.'}]);setStatus('OpenRouter request succeeded.');})}/>
 </>}</Panel>
-<View onLayout={()=>{if(editor==='firebase')scroll.current?.scrollToEnd({animated:false});}}><Panel><Title>Firebase</Title>
+<View onLayout={()=>{if(editor==='supabase')scroll.current?.scrollToEnd({animated:false});}}><Panel><Title>Supabase</Title>
 {!session&&<Text style={s.small}>Optional private feed. Public news works without an account.</Text>}
-{editor!=='firebase'?actions(false,!!session):<>
-<Text style={s.small}>News only · Tasks and chat history stay out of Firebase.</Text>
-<Text style={s.small}>{builtIn?'Sign in to your private feed. Your password is never saved.':'Enter your Firebase project and email sign-in. Your password is never saved.'}</Text>
-{firebase&&<Button secondary disabled={busy} label={manual?'Use default project':'Use a different project'} onPress={()=>{setManual(!manual);setEmail('');setPassword('');}}/>}
-{[...(builtIn?[]:[['Project ID',project,setProject],['Web API key',fbKey,setFbKey]]),['Email',email,setEmail],['Password',password,setPassword]].map(([label,value,set])=>
-<Field key={label} label={label} value={value} onChangeText={set} secureTextEntry autoComplete="off" importantForAutofill="no" autoCorrect={false}/>)}
-<Button label="Verify and connect" disabled={busy||!email.trim()||!password||(!builtIn&&(!project.trim()||!fbKey.trim()))} onPress={login}/>
+{editor!=='supabase'?actions(false,!!session):<>
+<Text style={s.small}>Only news syncs. Up to 50 RSS stories will be saved in your private feed. Your password is never saved.</Text>
+<Text style={s.small}>First time? Open Authentication, choose Add user → Create new user and enable Auto Confirm User. Return here with that email and a separate app password.</Text>
+<Button secondary icon="external-link" label="Open Authentication" onPress={()=>Linking.openURL(dashboard).catch(()=>setStatus('Could not open the dashboard.'))}/>
+<Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoComplete="off" autoCorrect={false}/>
+<Field label="App password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="off" importantForAutofill="no" autoCorrect={false}/>
+<Button label={busy?'Connecting…':'Connect Supabase'} disabled={busy||!email.trim()||!password} onPress={login}/>
 <Button secondary label="Cancel" disabled={busy} onPress={closeEditor}/>
 </>}</Panel></View></>}</>}</ScrollView>
  {status?<View style={s.feedback}><Text accessibilityLiveRegion="polite" style={[s.small,{flex:1,color:C.text}]}>{status}</Text>

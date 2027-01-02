@@ -28,7 +28,10 @@ public final class NetworkPolicy {
   public static URI api(String value, String method, boolean bearer) {
     URI uri = https(value); String host = uri.getHost().toLowerCase(Locale.ROOT); String path = uri.getRawPath();
     String query = uri.getRawQuery();
-    boolean approved = (host.equals("openrouter.ai") && query == null &&
+    boolean approved = (host.equals("ldgvcemolcadgeztjxbl.supabase.co") && method.equals("POST") &&
+        ((!bearer && path.equals("/auth/v1/token") && ("grant_type=password".equals(query)||"grant_type=refresh_token".equals(query))) ||
+         (bearer && path.equals("/rest/v1/rpc/sync_helix_news") && query==null)))
+      || (host.equals("openrouter.ai") && query == null &&
         ((path.equals("/api/v1/models") && method.equals("GET") && !bearer) ||
          (path.equals("/api/v1/chat/completions") && method.equals("POST") && bearer)))
       || (host.equals("api.github.com") && path.equals("/repos/Alan04232/miniserver/releases/latest") && method.equals("GET") && !bearer && query == null)

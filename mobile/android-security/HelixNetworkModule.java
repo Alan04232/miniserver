@@ -65,6 +65,8 @@ public class HelixNetworkModule extends ReactContextBaseJavaModule {
       if(bearer && (!authorization.startsWith("Bearer ") || authorization.length()>8192 || authorization.indexOf('\r')>=0 || authorization.indexOf('\n')>=0))throw new IllegalArgumentException();
       byte[] bytes=body.getBytes(StandardCharsets.UTF_8);if(bytes.length>256*1024)throw new IllegalArgumentException();
       long start=System.nanoTime();c=open(uri,method);c.setRequestProperty("Accept","application/json");c.setRequestProperty("User-Agent","HELIX-Android");
+      if("ldgvcemolcadgeztjxbl.supabase.co".equals(uri.getHost()))
+        c.setRequestProperty("apikey","sb_publishable_2Xl7fsQRxD0llGBgfkPbeg_jbd11LJ7");
       if(bearer)c.setRequestProperty("Authorization",authorization);
       if(method.equals("POST")){if(!contentType.equals("application/json")&&!contentType.equals("application/x-www-form-urlencoded"))throw new IllegalArgumentException();c.setRequestProperty("Content-Type",contentType);c.setDoOutput(true);c.setFixedLengthStreamingMode(bytes.length);try(java.io.OutputStream out=c.getOutputStream()){out.write(bytes);}}
       int status=c.getResponseCode();WritableMap result=Arguments.createMap();result.putInt("status",status);

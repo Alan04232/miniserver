@@ -25,3 +25,19 @@ test('home shows overdue, then scheduled, then unscheduled pending tasks',()=>{
  assert.equal(pick().label,'OVERDUE');tasks.pop();assert.equal(pick().label,'UP NEXT');
  tasks.pop();assert.equal(pick().task.title,'Notes');tasks[0].done=true;assert.equal(pick().task,undefined);
 });
+import {authenticate,syncNews} from './supabase.mjs';
+test('Supabase login keeps only a scoped refresh credential and rotates it',async()=>{
+ const request=async(url,opts)=>({user:{id:'owner'},access_token:'short',refresh_token:JSON.parse(opts.body).refresh_token?'new':'old'});
+ const auth=await authenticate(request,{email:'e',password:'never-stored'});
+ assert.deepEqual(auth.session,{uid:'owner',refresh:'old',cacheId:'supabase:owner'});
+ assert.equal((await authenticate(request,{},auth.session)).session.refresh,'new');
+ await assert.rejects(authenticate(request,{}, {...auth.session,uid:'other'}));
+});
+test('Supabase sync includes news only, keeps latest 50 and never sends app secrets',async()=>{
+ const articles=Array.from({length:60},(_,i)=>({title:'Story',url:'https://www.nasa.gov/'+i,password:'SECRET',tasks:['SECRET'],messages:['SECRET']}));
+ const result=await syncNews(async(url,o)=>{
+  assert.equal(o.headers.Authorization,'Bearer token');
+  assert(!o.body.includes('SECRET'));return JSON.parse(o.body).items||[];
+ },'token',articles);
+ assert.equal(result.length,50);
+});

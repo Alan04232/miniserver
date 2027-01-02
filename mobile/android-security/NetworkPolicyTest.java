@@ -23,6 +23,14 @@ public class NetworkPolicyTest {
   NetworkPolicy.feed("https://www.nasa.gov/feed/");
   denied(()->NetworkPolicy.feed("https://www.nasa.gov/feed/?extra=1"));
   denied(()->NetworkPolicy.api("https://www.nasa.gov/feed/","GET",true));
-  System.out.println("21 Android network policy checks passed");
+  String supa="https://ldgvcemolcadgeztjxbl.supabase.co";
+  NetworkPolicy.api(supa+"/auth/v1/token?grant_type=password","POST",false);
+  NetworkPolicy.api(supa+"/auth/v1/token?grant_type=refresh_token","POST",false);
+  NetworkPolicy.api(supa+"/rest/v1/rpc/sync_helix_news","POST",true);
+  denied(()->NetworkPolicy.api(supa+"/rest/v1/rpc/sync_helix_news","POST",false));
+  denied(()->NetworkPolicy.api(supa+"/auth/v1/token?grant_type=password","POST",true));
+  denied(()->NetworkPolicy.api(supa+"/rest/v1/rpc/other","POST",true));
+  denied(()->NetworkPolicy.api("https://other.supabase.co/rest/v1/rpc/sync_helix_news","POST",true));
+  System.out.println("28 Android network policy checks passed");
  }
 }
