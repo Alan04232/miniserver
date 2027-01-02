@@ -58,3 +58,20 @@ for(const [name,ink,light] of [
  }
  fs.writeFileSync('glass/'+name+'.png',PNG.sync.write(img));
 }
+
+// Static specular highlights over translucent surfaces. The sky remains untouched.
+const pane=new PNG({width:420,height:280});
+for(let j=0;j<280;j++)for(let i=0;i<420;i++){
+ const x=i/419,y=j/279,p=(j*420+i)*4;
+ const bloom=(a,b,w,h)=>Math.exp(-(((x-a)/w)**2+((y-b)/h)**2));
+ const edge=Math.min(x,1-x,y,1-y);
+ const rim=Math.exp(-edge*66)*(.4+.6*Math.cos((x+y)*4)**2);
+ const spec=bloom(.08,-.12,.34,.29)+bloom(.91,1.12,.27,.19);
+ const ice=bloom(.95,.18,.38,.55),iris=bloom(.18,.96,.48,.45);
+ const arc=Math.exp(-(((y-.88+.31*x-.25*x*x)*9)**2))*(1-x);
+ const shine=spec*.68+rim*.36;
+ const rgb=[50+90*iris+18*arc,86+80*ice,203+36*iris+26*ice];
+ rgb.forEach((v,k)=>pane.data[p+k]=Math.min(255,v+(255-v)*shine));
+ pane.data[p+3]=Math.min(255,27+40*ice+52*iris+52*spec+28*arc+83*rim);
+}
+fs.writeFileSync('glass/pane.png',PNG.sync.write(pane));
