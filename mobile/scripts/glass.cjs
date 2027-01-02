@@ -12,3 +12,4 @@ for(const [name,width,height] of [['sky',540,1155],['flow',480,100],...Array.fro
 }
 if(start!==raw.length)throw Error('Unexpected renderer output');
 fs.writeFileSync('glass/rings.js','export default ['+Array.from({length:101},(_,n)=>"require('./ring"+n+".png')").join(',')+'];\n');
+require('./covers.cjs');
