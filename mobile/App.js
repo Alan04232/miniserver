@@ -116,7 +116,7 @@ function Story({article:a,lead,busy,onReminder}){
 const openArticle=(url)=>{const host=linkHost(url);if(!host)return;Alert.alert('Open external article?',`You will leave HELIX and visit ${host}.`,[{text:'Cancel',style:'cancel'},{text:'Open',onPress:()=>Linking.openURL(url).catch(()=>Alert.alert('Could not open article'))}]);};
 const Panel=({children})=><View style={s.panel}><Glass/>{children}</View>;
 const Title=({children})=><Text style={s.heading}>{children}</Text>;
-async function notifyAt(title,date){if(Platform.OS==='android')await Notifications.setNotificationChannelAsync('reminders',{name:'Reminders',importance:Notifications.AndroidImportance.HIGH});let p=await Notifications.getPermissionsAsync();if(!p.granted)p=await Notifications.requestPermissionsAsync();if(!p.granted)return null;return Notifications.scheduleNotificationAsync({content:{title:'HELIX reminder',body:title,sound:true},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date,...(Platform.OS==='android'?{channelId:'reminders'}:{})}});}
+async function notifyAt(title,date){if(Platform.OS==='android')await Notifications.setNotificationChannelAsync('reminders',{name:'Reminders',importance:Notifications.AndroidImportance.HIGH,lockscreenVisibility:Notifications.AndroidNotificationVisibility.PRIVATE});let p=await Notifications.getPermissionsAsync();if(!p.granted)p=await Notifications.requestPermissionsAsync();if(!p.granted)return null;return Notifications.scheduleNotificationAsync({content:{title:'HELIX reminder',body:title,sound:true},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date,...(Platform.OS==='android'?{channelId:'reminders'}:{})}});}
 export default function App(){const [tab,setTab]=useState('Home'),[ready,setReady]=useState(false),[tasks,setTasks]=useState([]),[privateFeed,setFeed]=useState([]),[messages,setMessages]=useState([]),[model,setModel]=useState(DEFAULT_MODEL),[models,setModels]=useState([DEFAULT_MODEL]),[key,setKey]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[session,setSession]=useState(null),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[task,setTask]=useState(''),[taskRequest,setTaskRequest]=useState(''),[when,setWhen]=useState(''),[prompt,setPrompt]=useState(''),[filter,setFilter]=useState('All'),[release,setRelease]=useState(null),[updateStatus,setUpdateStatus]=useState('Not checked'),[checking,setChecking]=useState(false);
 const [editor,setEditor]=useState(''),[draftKey,setDraftKey]=useState(''),[restoreFailed,setRestoreFailed]=useState(false);
 const [typing,setTyping]=useState(false),[sending,setSending]=useState(false),[chatError,setChatError]=useState('');
@@ -126,6 +126,11 @@ useEffect(()=>{
  const hide=Keyboard.addListener('keyboardDidHide',()=>setTyping(false));
  return ()=>{show.remove();hide.remove();};
 },[]);
+useEffect(()=>{
+ if(!editor)return;
+ NativeModules.HelixVault.protectEditor(true);
+ return ()=>NativeModules.HelixVault.protectEditor(false);
+},[editor]);
 const closeEditor=()=>{setEditor('');setDraftKey('');setEmail('');setPassword('');};
 useEffect(()=>{
  const sub=AppState.addEventListener('change',state=>{if(state!=='active')closeEditor();});
@@ -137,12 +142,12 @@ useEffect(()=>{(async()=>{try{
  setPreset(preferences(config.preset)||defaults);
  setHidden(optional.filter(t=>Array.isArray(config.hidden)&&config.hidden.includes(t)));
  }catch{}
- const restored=await restore(AsyncStorage,SecureStore);
+ const restored=await restore(AsyncStorage,SecureStore,NativeModules.HelixVault);
  const d=restored.clean;
  setTasks(d.tasks);setFeed(mergeFeed([],d.feed));setMessages(d.messages);setModel(d.model||DEFAULT_MODEL);
  setKey(restored.key);setSession(restored.session);setReady(true);
  }catch{setRestoreFailed(true);}})();},[]);
-useEffect(()=>{if(ready)AsyncStorage.setItem('helix.v1',JSON.stringify(workspace({tasks,feed:privateFeed,messages,model,cacheId:session?.cacheId}))).catch(()=>setStatus('Local save failed.'));},[ready,tasks,privateFeed,messages,model,session]);
+useEffect(()=>{if(ready)NativeModules.HelixVault.write(JSON.stringify(workspace({tasks,feed:privateFeed,messages,model,cacheId:session?.cacheId}))).catch(()=>setStatus('Local save failed.'));},[ready,tasks,privateFeed,messages,model,session]);
 const run=async(fn)=>{if(busy)return;setBusy(true);setStatus('');try{await fn();}catch(e){setStatus(e.message);}finally{setBusy(false);}};
 const optional=['Intel','Chat','AI task drafts','Completed tasks'];
 const [hidden,setHidden]=useState([]),[preset,setPreset]=useState(defaults),[offer,setOffer]=useState(null);

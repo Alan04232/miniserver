@@ -1,4 +1,15 @@
-# HELIX Android security design — 0.2.0
+# HELIX Android security and privacy
+
+## v0.12.0
+
+- The app encrypts the main workspace (tasks, chat history, model choice, private news) with AES-256-GCM using a device-local Android Keystore key. New writes use fresh provider-generated IVs and an atomic file in the no-backup directory. A first launch reads back the encrypted workspace before removing the legacy AsyncStorage entry. Logical deletion does not guarantee erasure of historical disk pages. Do not clear app storage or uninstall to troubleshoot.
+- Local encryption does not protect an unlocked app or compromised OS. Public RSS, display preferences and OS-managed notification data are separate. Notification previews depend on system and channel settings. Credential editors request secure windows and Android 13+ recent-app previews are disabled. Other screens still support screenshots.
+- OpenRouter receives the current prompt and recent thread context, or task draft text when requested. Supabase receives sign-in data and news only. Tokens and the OpenRouter key use SecureStore. Private news access requires an authenticated owner. Removing a connection clears its local credentials and private cache, leaving cloud news intact.
+- The Android transport no longer accepts Firebase endpoints. The GitHub update check, public RSS requests and opt-in publisher images use separate approved destinations. Servers receive IP addresses. The legacy Firebase collector is separate from the app.
+- Keep the Supabase free plan and use a unique password. The provider's leaked-password protection requires a paid plan. Never ship privileged API keys or signing material.
+- Regression checks include migration failure, account isolation, cipher integrity, destination policies, generated and packaged manifest controls and signed patch reconstruction. Device-specific Keystore behavior, screenshot blocking, notification previews and real upgrades need Android testing.
+
+## Historical notes (v0.2.0 and later)
 
 Scope: defensive source/config review of the Android client, RSS GitHub workflow and Firestore rules. No external hosts were scanned or attacked. This is not a penetration test or proof of zero vulnerabilities.
 

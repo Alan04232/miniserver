@@ -69,9 +69,14 @@ for(let j=0;j<280;j++)for(let i=0;i<420;i++){
  const spec=bloom(.08,-.12,.34,.29)+bloom(.91,1.12,.27,.19);
  const ice=bloom(.95,.18,.38,.55),iris=bloom(.18,.96,.48,.45);
  const arc=Math.exp(-(((y-.88+.31*x-.25*x*x)*9)**2))*(1-x);
- const shine=spec*.68+rim*.36;
+ // A narrow double reflection follows the lower edge. Keep the center quiet for text.
+ const wave=.92-.17*Math.sin(Math.PI*x)+.035*Math.sin(2*Math.PI*x);
+ const band=(offset,width)=>Math.exp(-(((y-wave-offset)/width)**2));
+ const reflected=(band(0,.028)*.34+band(.047,.009)*.18+band(.014,.095)*.26)*(.42+.58*x);
+ const lip=Math.exp(-edge*165)*(.24+.76*Math.cos(x*5.4-y*2.7)**2);
+ const shine=Math.min(1,spec*.78+rim*.42+reflected*.56+lip*.55);
  const rgb=[50+90*iris+18*arc,86+80*ice,203+36*iris+26*ice];
  rgb.forEach((v,k)=>pane.data[p+k]=Math.min(255,v+(255-v)*shine));
- pane.data[p+3]=Math.min(255,27+40*ice+52*iris+52*spec+28*arc+83*rim);
+ pane.data[p+3]=Math.min(255,17+44*ice+47*iris+54*spec+25*arc+89*rim+58*reflected+53*lip);
 }
 fs.writeFileSync('glass/pane.png',PNG.sync.write(pane));

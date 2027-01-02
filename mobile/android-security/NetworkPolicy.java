@@ -34,14 +34,10 @@ public final class NetworkPolicy {
       || (host.equals("openrouter.ai") && query == null &&
         ((path.equals("/api/v1/models") && method.equals("GET") && !bearer) ||
          (path.equals("/api/v1/chat/completions") && method.equals("POST") && bearer)))
-      || (host.equals("api.github.com") && path.equals("/repos/Alan04232/miniserver/releases/latest") && method.equals("GET") && !bearer && query == null)
-      || (host.equals("identitytoolkit.googleapis.com") && path.equals("/v1/accounts:signInWithPassword") && method.equals("POST") && !bearer && keyQuery(query))
-      || (host.equals("securetoken.googleapis.com") && path.equals("/v1/token") && method.equals("POST") && !bearer && keyQuery(query))
-      || (host.equals("firestore.googleapis.com") && path.matches("/v1/projects/[a-z0-9-]{6,30}/databases/\\(default\\)/documents/users/[A-Za-z0-9_-]{1,128}/news") && method.equals("GET") && bearer && query != null && query.matches("pageSize=100(&pageToken=[A-Za-z0-9_%.-]{1,2000})?"));
+      || (host.equals("api.github.com") && path.equals("/repos/Alan04232/miniserver/releases/latest") && method.equals("GET") && !bearer && query == null);
     if (!approved) throw new IllegalArgumentException("Unapproved API route or credential scope.");
     return uri;
   }
-  private static boolean keyQuery(String q) {return q != null && q.matches("key=[A-Za-z0-9_-]{20,128}");}
   private static boolean under(String host, String domain) {return host.equals(domain) || host.endsWith("."+domain);}
   public static URI image(String value) {
     URI uri=https(value);String h=uri.getHost().toLowerCase(Locale.ROOT);

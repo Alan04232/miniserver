@@ -2,7 +2,7 @@
   "expo": {
     "name": "HELIX",
     "slug": "helix-personal",
-    "version": "0.11.0",
+    "version": "0.12.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "android": {
@@ -13,7 +13,7 @@
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
       "allowBackup": false,
-      "versionCode": 13,
+      "versionCode": 14,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.CAMERA",

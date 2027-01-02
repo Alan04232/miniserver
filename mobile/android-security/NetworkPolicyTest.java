@@ -4,8 +4,8 @@ public class NetworkPolicyTest {
  public static void main(String[] args){
   NetworkPolicy.api("https://openrouter.ai/api/v1/models","GET",false);
   NetworkPolicy.api("https://openrouter.ai/api/v1/chat/completions","POST",true);
-  NetworkPolicy.api("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=ABCDEFGHIJKLMNOPQRST","POST",false);
-  NetworkPolicy.api("https://firestore.googleapis.com/v1/projects/helix-test/databases/(default)/documents/users/abc/news?pageSize=100","GET",true);
+  denied(()->NetworkPolicy.api("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=ABCDEFGHIJKLMNOPQRST","POST",false));
+  denied(()->NetworkPolicy.api("https://firestore.googleapis.com/v1/projects/helix-test/databases/(default)/documents/users/abc/news?pageSize=100","GET",true));
   denied(()->NetworkPolicy.api("http://openrouter.ai/api/v1/chat/completions","POST",true));
   denied(()->NetworkPolicy.api("https://openrouter.ai.evil.example/api/v1/chat/completions","POST",true));
   denied(()->NetworkPolicy.api("https://openrouter.ai@evil.example/api/v1/chat/completions","POST",true));

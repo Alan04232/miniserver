@@ -27,8 +27,11 @@ def verify_generated(main):
     anchors=base.findall('trust-anchors/certificates');assert len(anchors)==1 and anchors[0].get('src')=='system'
     assert xml.find('debug-overrides') is None
     transfer=ET.parse(main/'res/xml/helix_data_extraction_rules.xml').getroot();assert transfer.find('device-transfer/exclude') is not None
+    assert any('setRecentsScreenshotEnabled(false)' in path.read_text() for path in main.rglob('MainActivity.kt')), 'recent screen protection missing'
     assert any('HelixNetworkPackage()' in path.read_text() for path in main.rglob('MainApplication.kt')), 'native transport not registered'
     assert (main/'java/com/alan/helix/security/HelixNetworkModule.java').is_file()
+    assert (main/"java/com/alan/helix/security/HelixVault.java").is_file()
+    assert "HelixVault(reactContext)" in (main/"java/com/alan/helix/security/HelixNetworkPackage.kt").read_text()
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('generated',nargs='?',type=pathlib.Path);p.add_argument('--manifest',type=pathlib.Path);a=p.parse_args()
     if a.manifest:verify_manifest(a.manifest)
