@@ -38,6 +38,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/releases/507690649"
+          if gh api "$endpoint" > existing.json; then
+            jq -e '.tag_name=="v0.10.0" and .target_commitish=="987235bf74f866628970745c4191f81fbb9cf2bc"' existing.json
+            jq -e '[.assets[]|select(.name=="HELIX-arm64.apk" and .digest=="sha256:73aea0cd436d783eb170dd22cf7972586733e648a76fd087fb7da8a8d88f42d5")]|length==1' existing.json
+            for name in HELIX-from-0.{5..9}.0.delta SHA256SUMS.txt SIGNING-CERT-SHA256.txt; do
+              jq -e --arg name "$name" 'any(.assets[]; .name==$name and .state=="uploaded")' existing.json
+            done
+            if jq -e '.draft' existing.json; then
+              gh api -X PATCH "$endpoint" -F draft=false -f make_latest=true --jq .html_url
+            fi
+          else
           bash scripts/release-delta.sh .
           test -s HELIX-from-0.9.0.delta
           gh release download v0.5.0 --pattern HELIX-arm64.apk --dir previous
@@ -60,6 +72,7 @@ jobs:
           gh release create v0.10.0 HELIX-arm64.apk HELIX-from-*.delta SHA256SUMS.txt SIGNING-CERT-SHA256.txt --target 987235bf74f866628970745c4191f81fbb9cf2bc --title "HELIX v0.10.0 for Android" --notes 'Private news now uses Supabase. Open Settings → Supabase → Set up and sign in with your app user. Intel → Sync merges up to 50 RSS articles. Tasks and chat history stay out of Supabase. Public RSS still works without an account. Legacy Firebase data is not migrated. Update in place from v0.5.0 through v0.9.0. Physical phone testing pending.
 
           <!-- HELIX-PRESETS-1 {"revision":1,"minutes":[10,25,60],"stories":2} -->' --latest
+          fi
           gh release view v0.10.0 --json url,assets,isDraft,isPrerelease
           gh release download v0.10.0 --pattern HELIX-arm64.apk --dir check
           cmp HELIX-arm64.apk check/HELIX-arm64.apk
